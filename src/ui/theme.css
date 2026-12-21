@@ -60,10 +60,10 @@
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 8px;
-  --text-sm: 13px;
-  --text-base: 14px;
-  --text-lg: 16px;
-  --text-xl: 20px;
+  --text-sm: 0.8125rem;
+  --text-base: 0.875rem;
+  --text-lg: 1rem;
+  --text-xl: 1.25rem;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --font-sans: ui-sans-serif, -apple-system, "Segoe UI", sans-serif;
 }
@@ -72,12 +72,15 @@
   * {
     border-color: var(--border);
   }
-  body {
-    background: var(--background);
-    color: var(--foreground);
-    font-size: 14px;
-    line-height: 1.45;
-  }
+}
+
+/* Outside any layer: Chrome gives extension pages its own body font, which beats layered rules. */
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: ui-sans-serif, -apple-system, "Segoe UI", sans-serif;
+  font-size: 0.875rem;
+  line-height: 1.45;
 }
 
 @utility focus-ring {

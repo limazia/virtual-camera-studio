@@ -10,6 +10,7 @@ export type StudioErrorCode =
   | 'source-ended'
   | 'cancelled'
   | 'screen-blocked'
+  | 'webcam-blocked'
   | 'unsupported-file';
 
 export class StudioError extends Error {

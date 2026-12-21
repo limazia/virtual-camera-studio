@@ -52,7 +52,8 @@ export default defineUnlistedScript(() => {
     bridge: {
       describe,
       open: (size) => {
-        const attempt = () => receiveCamera(openChannel(), size, NativePeerConnection);
+        const attempt = () =>
+          receiveCamera(openChannel(), size, { PeerConnection: NativePeerConnection });
         return attempt().catch((error: unknown) => {
           if (error instanceof StudioError && error.code === 'connection-failed') return attempt();
           throw error;

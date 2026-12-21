@@ -1,6 +1,6 @@
 import type { Picture } from '../pipeline/worker-protocol';
 import { StudioError, type StudioErrorCode } from '../shared/errors';
-import type { SourceKind, SourceRequest } from '../shared/source';
+import type { FailedSwitch, SourceKind, SourceRequest } from '../shared/source';
 import type { SourceHandle } from './handle';
 
 export interface Demand {
@@ -15,6 +15,8 @@ export interface SourceView {
   opening: SourceKind | null;
   error: StudioErrorCode | null;
   handle: SourceHandle | null;
+  /** Another source could not be opened, so the current one stayed. */
+  failedSwitch: FailedSwitch | null;
 }
 
 type Open = (request: SourceRequest, signal: AbortSignal) => Promise<SourceHandle>;
@@ -22,12 +24,24 @@ type Open = (request: SourceRequest, signal: AbortSignal) => Promise<SourceHandl
 const isCapture = ({ kind }: SourceRequest) => kind === 'screen' || kind === 'window';
 const card = (text: string): Picture => ({ kind: 'card', text });
 
+/** Closes a source that was replaced before the pipeline took its picture. */
+function discard({ picture, close }: SourceHandle): void {
+  close();
+  if (picture.kind === 'image') picture.bitmap.close();
+}
+
 /**
  * Keeps one source open. The current one stays until its replacement is ready, so the output
  * never goes blank, and nothing keeps recording once its picture is not needed.
  */
 export class SourceManager {
-  private view: SourceView = { source: null, opening: null, error: null, handle: null };
+  private view: SourceView = {
+    source: null,
+    opening: null,
+    error: null,
+    handle: null,
+    failedSwitch: null,
+  };
   private demand: Demand = { visible: false, held: false };
   private pending: { request: SourceRequest; life: AbortController } | null = null;
 
@@ -42,9 +56,16 @@ export class SourceManager {
     if (this.wanted(request)) void this.start(request);
     else {
       this.cancelPending();
-      this.replace(request, null, null);
-      this.onPicture(card('Abrindo câmera'));
+      this.rest(request);
     }
+  }
+
+  /** Ends a screen or window capture. Resuming it needs the browser's picker again. */
+  releaseCapture(): void {
+    const { source, handle } = this.view;
+    if (!handle || !source || !isCapture(source)) return;
+    this.replace(null, null, null);
+    this.onPicture(card('Escolha uma fonte'));
   }
 
   retry(): void {
@@ -53,13 +74,17 @@ export class SourceManager {
 
   setDemand(demand: Demand): void {
     this.demand = demand;
-    if (this.pending && !this.wanted(this.pending.request)) this.cancelPending();
+    if (this.pending && !this.wanted(this.pending.request)) {
+      const { request } = this.pending;
+      this.cancelPending();
+      // A webcam is still the user's choice. It opens once somebody can see it.
+      if (!isCapture(request)) this.rest(request);
+    }
     const { source, handle, error } = this.view;
     if (!source) return;
     if (handle && !this.wanted(source)) {
-      // Resuming a capture would need the browser's picker again.
-      this.replace(isCapture(source) ? null : source, null, null);
-      this.onPicture(card(isCapture(source) ? 'Escolha uma fonte' : 'Abrindo câmera'));
+      if (isCapture(source)) this.releaseCapture();
+      else this.rest(source);
     } else if (!handle && !error && !this.pending && this.wanted(source)) void this.start(source);
   }
 
@@ -73,10 +98,10 @@ export class SourceManager {
     this.pending?.life.abort();
     const life = new AbortController();
     this.pending = { request, life };
-    this.publish({ opening: request.kind });
+    this.publish({ opening: request.kind, failedSwitch: null });
     try {
       const handle = await this.open(request, life.signal);
-      if (life.signal.aborted) return handle.close();
+      if (life.signal.aborted) return discard(handle);
       this.pending = null;
       this.replace(request, handle, null);
       this.onPicture(handle.picture);
@@ -88,9 +113,20 @@ export class SourceManager {
       if (life.signal.aborted) return;
       this.pending = null;
       const code = cause instanceof StudioError ? cause.code : 'capture-failed';
-      if (code === 'cancelled') this.publish({ opening: null });
-      else this.fail(request, code);
+      if (code === 'cancelled') {
+        this.publish({ opening: null });
+        // The current source may have been waiting for the picker to close.
+        this.setDemand(this.demand);
+      } else if (this.view.handle) {
+        this.publish({ opening: null, failedSwitch: { kind: request.kind, code } });
+      } else this.fail(request, code);
     }
+  }
+
+  /** Selects a source without opening it. */
+  private rest(request: SourceRequest): void {
+    this.replace(request, null, null);
+    this.onPicture(card('Abrindo câmera'));
   }
 
   private fail(request: SourceRequest, code: StudioErrorCode): void {
@@ -110,7 +146,8 @@ export class SourceManager {
     error: StudioErrorCode | null,
   ): void {
     this.view.handle?.close();
-    this.publish({ source, handle, error, opening: this.pending?.request.kind ?? null });
+    const opening = this.pending?.request.kind ?? null;
+    this.publish({ source, handle, error, opening, failedSwitch: null });
   }
 
   private publish(change: Partial<SourceView>): void {

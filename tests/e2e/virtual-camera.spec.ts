@@ -180,6 +180,7 @@ test('stops feeding a page as soon as site access is withdrawn', async ({ openSi
       target: 'engine',
       type: 'revoke-site',
       match: 'http://localhost/*',
+      othersLeft: true,
     }),
   );
   await expect(site.locator('#info')).toContainText(', 0 FPS, live');

@@ -1,7 +1,7 @@
 import { Notices, PlaybackBar, StartButton, Stats } from '@/src/ui/controls';
-import { useEngine, useSiteAccess } from '@/src/ui/hooks';
+import { useEngine, useHash, useSiteAccess } from '@/src/ui/hooks';
 import { Inspector } from '@/src/ui/inspector';
-import { SOURCES } from '@/src/ui/messages';
+import { SOURCES, WEBCAM_REQUEST } from '@/src/ui/messages';
 import { SettingsDialog } from '@/src/ui/settings-dialog';
 import { Stage } from '@/src/ui/stage';
 import { ThemeButton } from '@/src/ui/theme-button';
@@ -16,6 +16,7 @@ export function Studio() {
   const access = useSiteAccess();
   const sources = useSourceActions(state);
   const { theme, dark, choose } = useTheme();
+  const webcamAsked = useHash() === WEBCAM_REQUEST && sources.webcams.length === 0;
 
   return (
     <div className="grid min-h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr]">
@@ -27,7 +28,7 @@ export function Studio() {
         <ThemeButton dark={dark} onChoose={choose} />
         <SettingsDialog theme={theme} onTheme={choose} access={access} />
       </header>
-      <div className="flex flex-col md:grid md:grid-cols-[200px_minmax(0,1fr)] xl:grid-cols-[224px_minmax(0,1fr)_304px]">
+      <div className="flex flex-col max-md:[reading-flow:flex-visual] md:grid md:grid-cols-[200px_minmax(0,1fr)] xl:grid-cols-[224px_minmax(0,1fr)_304px]">
         <nav
           aria-label="Fontes"
           className="flex flex-col gap-2 bg-card p-4 max-md:order-1 max-md:border-t md:border-r"
@@ -40,6 +41,7 @@ export function Studio() {
                 type="button"
                 data-source={kind}
                 aria-pressed={state?.source?.kind === kind}
+                aria-busy={state?.opening === kind}
                 disabled={!state}
                 onClick={() => sources.choose(kind)}
                 className="focus-ring flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-md px-3 text-left disabled:cursor-default disabled:opacity-50 can-hover:hover:bg-accent aria-pressed:bg-accent aria-pressed:font-semibold"
@@ -61,7 +63,14 @@ export function Studio() {
               className="ml-auto max-md:ml-0 max-md:w-full"
             />
           </div>
-          <Notices state={state} messages={[access.notice, sources.notice]} />
+          <Notices
+            view={view}
+            messages={[
+              access.notice,
+              sources.notice,
+              webcamAsked ? 'Para usar a webcam, clique em Webcam e permita o acesso.' : null,
+            ]}
+          />
           <Stats state={state} />
         </main>
         <aside

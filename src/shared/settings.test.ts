@@ -17,7 +17,7 @@ describe('toOutput', () => {
 
 describe('parseSavedState', () => {
   it('falls back to defaults on missing or damaged data', () => {
-    const fallback = { version: 1, settings: DEFAULT_SETTINGS, source: null };
+    const fallback = { version: 1, settings: DEFAULT_SETTINGS, source: null, webcam: null };
     for (const value of [undefined, 'x', { version: 9 }, { version: 1, settings: { ratio: 3 } }]) {
       expect(parseSavedState(value)).toEqual(fallback);
     }
@@ -30,6 +30,11 @@ describe('parseSavedState', () => {
     );
     const source = { kind: 'webcam', deviceId: 'a' };
     expect(parseSavedState({ version: 1, settings: null, source }).source).toEqual(source);
+  });
+
+  it('reads the last webcam and does without it in older data', () => {
+    expect(parseSavedState({ version: 1, webcam: 'b' }).webcam).toBe('b');
+    expect(parseSavedState({ version: 1, webcam: 4 }).webcam).toBeNull();
   });
 
   it('never resumes a screen capture', () => {

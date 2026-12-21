@@ -21,6 +21,9 @@ test('thirty cycles leave no connection, webcam or growing memory behind', async
   await listCameras(site);
   const engine = await engineTarget(context);
   const heap: number[] = [];
+  await chooseSource(studio, 'webcam');
+  // Proves that the count below can see a webcam that is on.
+  expect((await engine.usage()).webcams).toBe(1);
 
   for (let round = 0; round < 3; round++) {
     for (let cycle = 0; cycle < 10; cycle++) {
@@ -38,9 +41,10 @@ test('thirty cycles leave no connection, webcam or growing memory behind', async
       await stopCamera(studio);
     }
     await studio.waitForTimeout(500);
-    const { heapKb, connections } = await engine.usage();
+    const { heapKb, connections, webcams } = await engine.usage();
     // The studio's own preview.
     expect(connections).toBe(1);
+    expect(webcams).toBe(0);
     heap.push(heapKb);
   }
   const [, second = 0, third = 0] = heap;

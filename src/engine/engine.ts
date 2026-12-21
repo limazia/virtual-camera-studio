@@ -50,6 +50,7 @@ export class Engine {
       source: null,
       opening: null,
       sourceError: null,
+      failedSwitch: null,
       siteConsumers: 0,
       siteLost: false,
       settings,
@@ -71,6 +72,7 @@ export class Engine {
           source: view.source && summarize(view.source),
           opening: view.opening,
           sourceError: view.error,
+          failedSwitch: view.failedSwitch,
           playback: view.handle?.player?.state ?? null,
         };
         this.broadcast();
@@ -88,8 +90,8 @@ export class Engine {
     } else port.disconnect();
   }
 
-  /** Stops feeding pages of a site the user has just deactivated. */
-  revoke(match: string): void {
+  /** Stops feeding pages of a site the user has just deactivated. No site left stops the camera. */
+  revoke(match: string, othersLeft: boolean): void {
     const site = SITES.find((candidate) => candidate.match === match);
     if (!site) return;
     for (const [port, consumer] of this.consumers) {
@@ -98,7 +100,8 @@ export class Engine {
       consumer.sender?.close();
       port.disconnect();
     }
-    this.refresh();
+    if (othersLeft) this.refresh();
+    else this.stop();
   }
 
   openFile(source: FileSource): void {
@@ -122,9 +125,11 @@ export class Engine {
   private run(command: StudioCommand): void {
     switch (command.type) {
       case 'start':
-      case 'stop':
-        this.state = { ...this.state, running: command.type === 'start' };
+        this.state = { ...this.state, running: true };
         this.refresh();
+        break;
+      case 'stop':
+        this.stop();
         break;
       case 'set-source':
         this.sources.select(command.source);
@@ -140,12 +145,20 @@ export class Engine {
     }
   }
 
+  /** A webcam may stay on for an open preview. A capture always ends here. */
+  private stop(): void {
+    this.state = { ...this.state, running: false };
+    this.sources.releaseCapture();
+    this.refresh();
+  }
+
   private applySettings(settings: StudioSettings): void {
     const output = toOutput(settings);
     const previous = this.state.output;
     this.state = { ...this.state, settings, output };
     if (Object.entries(output).some(([key, value]) => previous[key as 'width'] !== value)) {
       for (const { sender } of this.consumers.values()) sender?.setOutput(output);
+      this.handle?.adapt?.(output);
     }
     this.refresh();
   }

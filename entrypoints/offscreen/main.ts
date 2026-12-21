@@ -20,7 +20,7 @@ new BroadcastChannel(FILE_CHANNEL).onmessage = ({ data }: MessageEvent<FileSourc
 browser.runtime.onMessage.addListener((message, sender) => {
   const request = revokeSiteSchema.safeParse(message);
   if (request.success && sender.id === browser.runtime.id && !sender.tab) {
-    engine.revoke(request.data.match);
+    engine.revoke(request.data.match, request.data.othersLeft);
   }
 });
 browser.runtime.onConnect.addListener((port) => engine.connect(port));

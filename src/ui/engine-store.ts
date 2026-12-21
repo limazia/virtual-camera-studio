@@ -7,6 +7,7 @@ import {
   type StudioCommand,
   type StudioEvent,
 } from '../messaging/studio-protocol';
+import type { SavedState } from '../shared/saved-state';
 import type { StudioSettings } from '../shared/settings';
 import type { FileSource, Source } from '../shared/source';
 import { loadSavedState, saveState } from '../storage/saved-state';
@@ -21,16 +22,18 @@ export interface EngineView {
   /** Number of engines used so far. A higher one means the preview must connect again. */
   generation: number;
   failed: boolean;
+  /** A site was cut off and shows a frozen picture until it opens the camera again. */
+  siteLost: boolean;
 }
 
 /** One live link to the engine, shared by the whole page. */
 class EngineStore {
-  private view: EngineView = { state: null, generation: 0, failed: false };
+  private view: EngineView = { state: null, generation: 0, failed: false, siteLost: false };
   private port: ReturnType<typeof browser.runtime.connect> | undefined;
   private readonly files = new BroadcastChannel(FILE_CHANNEL);
   private readonly listeners = new Set<() => void>();
   private saveTimer: ReturnType<typeof setTimeout> | undefined;
-  private savedSource: Source | null = null;
+  private saved: Omit<SavedState, 'version'> | undefined;
   private failures = 0;
 
   readonly subscribe = (listener: () => void) => {
@@ -39,9 +42,15 @@ class EngineStore {
   };
   readonly getView = () => this.view;
 
+  /** The webcam used last, even if another source is active now. */
+  get lastWebcam(): string | null {
+    return this.saved?.webcam ?? null;
+  }
+
   async connect(): Promise<void> {
     try {
-      this.savedSource = (await loadSavedState()).source;
+      const { settings, source, webcam } = await loadSavedState();
+      this.saved = { settings, source, webcam };
       if ((await ensureEngine()) !== true) throw new Error('The engine did not start');
       const port = browser.runtime.connect({ name: STUDIO_PORT });
       this.port = port;
@@ -49,7 +58,10 @@ class EngineStore {
         this.failures = 0;
         const first = this.view.state === null;
         const generation = this.view.generation + (first ? 1 : 0);
-        this.publish({ state, generation, failed: false });
+        // A new engine knows nothing about the sites the previous one was feeding.
+        const siteLost = state.siteLost || (this.view.siteLost && state.siteConsumers === 0);
+        this.publish({ state, generation, failed: false, siteLost });
+        this.save(state);
       });
       port.onDisconnect.addListener(() => this.recover());
     } catch {
@@ -73,13 +85,10 @@ class EngineStore {
     const settings = { ...state.settings, ...change };
     this.publish({ state: { ...state, settings } });
     this.send({ type: 'set-settings', settings });
-    this.save();
   }
 
   setSource(source: Source): void {
-    this.savedSource = source;
     this.send({ type: 'set-source', source });
-    this.save();
   }
 
   openFile(source: FileSource): void {
@@ -90,17 +99,27 @@ class EngineStore {
     this.port = undefined;
     this.failures++;
     const failed = this.failures > MAX_FAST_FAILURES;
-    this.publish({ state: null, failed });
+    const siteLost = this.view.siteLost || (this.view.state?.siteConsumers ?? 0) > 0;
+    this.publish({ state: null, failed, siteLost });
     if (!failed) setTimeout(() => void this.connect(), RECONNECT_DELAY_MS);
   }
 
-  /** The engine cannot reach storage, so whoever makes the change saves it. */
-  private save(): void {
+  /**
+   * The engine cannot reach storage, so its pages save what it reports. Saving the engine's
+   * state, not this page's last click, keeps two open pages from undoing each other.
+   */
+  private save({ settings, source, opening }: EngineState): void {
+    const waiting = opening !== null && source === null;
+    const next = {
+      settings,
+      // Files cannot be opened again later, so nothing is resumed after one.
+      source: waiting ? (this.saved?.source ?? null) : source && 'name' in source ? null : source,
+      webcam: source?.kind === 'webcam' ? source.deviceId : this.lastWebcam,
+    };
+    if (JSON.stringify(next) === JSON.stringify(this.saved)) return;
+    this.saved = next;
     clearTimeout(this.saveTimer);
-    this.saveTimer = setTimeout(() => {
-      const settings = this.view.state?.settings;
-      if (settings) void saveState({ settings, source: this.savedSource });
-    }, SAVE_DELAY_MS);
+    this.saveTimer = setTimeout(() => void saveState(next), SAVE_DELAY_MS);
   }
 
   private publish(change: Partial<EngineView>): void {

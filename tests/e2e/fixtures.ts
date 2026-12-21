@@ -137,22 +137,29 @@ export async function engineTarget(context: BrowserContext) {
       return result.value;
     },
     /** What is still alive after garbage collection. */
-    async usage(): Promise<{ heapKb: number; connections: number }> {
+    async usage(): Promise<{ heapKb: number; connections: number; webcams: number }> {
       await send('HeapProfiler.collectGarbage');
-      const prototype = await send('Runtime.evaluate', {
-        expression: 'RTCPeerConnection.prototype',
-      });
-      const { objects } = await send('Runtime.queryObjects', {
-        prototypeObjectId: prototype.result.objectId,
-      });
-      const { result } = await send('Runtime.callFunctionOn', {
-        objectId: objects.objectId,
-        functionDeclaration: 'function () { return this.length; }',
-        returnByValue: true,
-      });
-      await send('Runtime.releaseObject', { objectId: objects.objectId });
+      const count = async (type: string, matches: string): Promise<number> => {
+        const prototype = await send('Runtime.evaluate', { expression: `${type}.prototype` });
+        const { objects } = await send('Runtime.queryObjects', {
+          prototypeObjectId: prototype.result.objectId,
+        });
+        const { result } = await send('Runtime.callFunctionOn', {
+          objectId: objects.objectId,
+          functionDeclaration: `function () { return this.filter(${matches}).length; }`,
+          returnByValue: true,
+        });
+        await send('Runtime.releaseObject', { objectId: objects.objectId });
+        return result.value;
+      };
+      const connections = await count('RTCPeerConnection', '() => true');
+      const webcams = await count(
+        'MediaStreamTrack',
+        // Prototypes of derived types are listed too, and have no state to read.
+        "(track) => !Object.hasOwn(track, 'constructor') && track.readyState === 'live' && track.label.startsWith('fake_device')",
+      );
       const { usedSize } = await send('Runtime.getHeapUsage');
-      return { heapKb: Math.round(usedSize / 1024), connections: result.value };
+      return { heapKb: Math.round(usedSize / 1024), connections, webcams };
     },
   };
 }

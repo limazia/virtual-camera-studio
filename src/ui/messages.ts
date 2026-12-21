@@ -21,6 +21,9 @@ export const SOURCES: { kind: SourceKind; name: string; icon: LucideIcon }[] = [
   { kind: 'pattern', name: 'Padrão de teste', icon: Clapperboard },
 ];
 
+/** Left in the studio's address by the side panel, where Chrome shows no camera prompt. */
+export const WEBCAM_REQUEST = '#webcam';
+
 export const OPENING: Record<SourceKind, string> = {
   webcam: 'Abrindo webcam…',
   video: 'Abrindo vídeo…',
@@ -40,6 +43,10 @@ const PROBLEMS: Partial<Record<StudioErrorCode, Problem>> = {
   'permission-denied': {
     title: 'O Chrome não liberou a webcam',
     fix: 'No estúdio, clique no ícone à esquerda do endereço, permita a câmera e tente de novo.',
+  },
+  'webcam-blocked': {
+    title: 'O macOS bloqueou a câmera',
+    fix: 'Em Ajustes do Sistema, Privacidade e Segurança, Câmera, permita o Chrome. Depois reabra o Chrome.',
   },
   'device-missing': {
     title: 'A webcam não está conectada',
@@ -74,4 +81,9 @@ export function describeProblem(code: StudioErrorCode, kind: SourceKind | undefi
       fix: 'Tente de novo ou escolha outra fonte.',
     }
   );
+}
+
+export function problemNotice(code: StudioErrorCode, kind: SourceKind): string {
+  const { title, fix } = describeProblem(code, kind);
+  return `${title}. ${fix}`;
 }

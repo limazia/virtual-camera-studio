@@ -19,6 +19,17 @@ function usePageVisible(): boolean {
   );
 }
 
+/** The part of the address after "#", where another page leaves a request. */
+export function useHash(): string {
+  return useSyncExternalStore(
+    (notify) => {
+      window.addEventListener('hashchange', notify);
+      return () => window.removeEventListener('hashchange', notify);
+    },
+    () => location.hash,
+  );
+}
+
 export type PreviewStatus = 'connecting' | 'live' | 'failed';
 
 /** Shows the engine's picture while the page is visible. A hidden page costs nothing. */
@@ -34,7 +45,11 @@ export function usePreview(generation: number, width: number) {
     let release: (() => void) | undefined;
     let current = true;
     setStatus('connecting');
-    receiveCamera(openEngineChannel(), { width })
+    const onLost = () => {
+      release?.();
+      if (current) setStatus('failed');
+    };
+    receiveCamera(openEngineChannel(), { width }, { onLost })
       .then((session) => {
         release = session.release;
         if (!current) return release();

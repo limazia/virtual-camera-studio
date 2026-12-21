@@ -130,6 +130,56 @@ describe('SourceManager', () => {
     expect(opened).toHaveLength(1);
   });
 
+  it('releases a capture on request, but not other sources', async () => {
+    manager.select(SCREEN);
+    await at(0).finish();
+    manager.releaseCapture();
+    expect(at(0).handle.close).toHaveBeenCalledOnce();
+    expect(view.source).toBeNull();
+    manager.select(webcam('a'));
+    await at(1).finish();
+    manager.releaseCapture();
+    expect(at(1).handle.close).not.toHaveBeenCalled();
+  });
+
+  it('reopens the webcam when the picker is cancelled after the page was hidden', async () => {
+    manager.select(webcam('a'));
+    await at(0).finish();
+    manager.select(SCREEN);
+    manager.setDemand({ visible: false, held: true });
+    manager.setDemand(ON);
+    await at(1).fail(new StudioError('cancelled'));
+    expect(at(2).request).toEqual(webcam('a'));
+  });
+
+  it('keeps a webcam choice when the page is hidden before it opens', async () => {
+    manager.select({ kind: 'pattern' });
+    await at(0).finish();
+    manager.select(webcam('a'));
+    manager.setDemand({ visible: false, held: true });
+    expect(view).toMatchObject({ source: webcam('a'), opening: null });
+    manager.setDemand(ON);
+    expect(at(2).request).toEqual(webcam('a'));
+  });
+
+  it('keeps the working source when another one fails to open', async () => {
+    manager.select(webcam('a'));
+    await at(0).finish();
+    onPicture.mockClear();
+    manager.select(webcam('b'));
+    await at(1).fail(new StudioError('device-busy'));
+    expect(at(0).handle.close).not.toHaveBeenCalled();
+    expect(onPicture).not.toHaveBeenCalled();
+    expect(view).toMatchObject({
+      source: webcam('a'),
+      opening: null,
+      error: null,
+      failedSwitch: { kind: 'webcam', code: 'device-busy' },
+    });
+    manager.select(webcam('c'));
+    expect(view.failedSwitch).toBeNull();
+  });
+
   it('reports failures without retrying on its own', async () => {
     manager.select(webcam('a'));
     await at(0).fail(new StudioError('device-busy'));

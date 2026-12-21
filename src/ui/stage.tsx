@@ -34,7 +34,7 @@ function Message({
   return (
     <div
       role={alert ? 'alert' : undefined}
-      className="absolute inset-0 flex flex-col items-center justify-center gap-3 overflow-y-auto bg-stage p-4 text-center text-pretty"
+      className="absolute inset-0 flex flex-col items-center justify-center-safe gap-3 overflow-y-auto bg-stage p-4 text-center text-pretty"
     >
       {alert && <CircleAlert aria-hidden className="size-[18px] shrink-0" />}
       <h2 className="text-lg font-semibold sm:text-xl">{title}</h2>
@@ -69,7 +69,12 @@ export function Stage({
   const air = onAir(view);
   const [left, standby] = TALLY[air];
   const watched = air === 'off' && (state?.siteConsumers ?? 0) > 0;
-  const right = watched ? 'O site vê "Câmera parada"' : standby;
+  const broken = air === 'live' && state?.sourceError;
+  // Drawings open at once, so a message about them would only flicker.
+  const switching =
+    state?.opening && !['text', 'pattern'].includes(state.opening) && OPENING[state.opening];
+  const seen = watched ? 'O site vê "Câmera parada"' : standby;
+  const right = switching || (broken ? 'O site vê "Fonte interrompida"' : seen);
   const kind = state?.source?.kind;
 
   const overlay = (() => {

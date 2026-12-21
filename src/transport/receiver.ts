@@ -6,24 +6,36 @@ import { candidateRoutes, fromCandidate, withoutCandidates } from './candidate';
 
 const CONNECT_TIMEOUT_MS = 8000;
 
+interface ReceiveOptions {
+  PeerConnection?: typeof RTCPeerConnection;
+  /** The link worked and is now gone for good. The track stays, without new pictures. */
+  onLost?: () => void;
+}
+
 /** Consumer end of the local WebRTC link. Resolves once pictures are arriving. */
 export function receiveCamera(
   channel: ConsumerChannel,
   requested: RequestedSize,
-  PeerConnection: typeof RTCPeerConnection = RTCPeerConnection,
+  { PeerConnection = RTCPeerConnection, onLost }: ReceiveOptions = {},
 ): Promise<CameraSession> {
   return new Promise((resolve, reject) => {
     const peer = new PeerConnection();
     let output: OutputSettings = DEFAULT_OUTPUT;
     let settled = false;
+    let over = false;
 
     const release = () => {
+      over = true;
       channel.send({ type: 'close' });
       channel.close();
       peer.close();
     };
     const fail = (error: StudioError) => {
-      if (settled) return;
+      if (settled) {
+        if (!over) onLost?.();
+        over = true;
+        return;
+      }
       settled = true;
       clearTimeout(timeout);
       release();

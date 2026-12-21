@@ -1,4 +1,5 @@
 import { z } from '../messaging/zod';
+import type { StudioErrorCode } from './errors';
 
 export const MAX_TEXT_LENGTH = 120;
 const color = z.string().regex(/^#[0-9a-f]{6}$/i);
@@ -26,6 +27,11 @@ export interface FileSource {
 }
 export type SourceRequest = Source | FileSource;
 export type SourceKind = SourceRequest['kind'];
+
+export interface FailedSwitch {
+  kind: SourceKind;
+  code: StudioErrorCode;
+}
 
 /** What the interface needs to know about the current source. */
 export type SourceSummary = Source | { kind: FileSource['kind']; name: string };

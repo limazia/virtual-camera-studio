@@ -6,9 +6,16 @@ export interface SavedState {
   version: 1;
   settings: StudioSettings;
   source: Source | null;
+  /** The webcam used last, so that coming back to it needs no new choice. */
+  webcam: string | null;
 }
 
-const envelope = z.object({ version: z.literal(1), settings: z.unknown(), source: z.unknown() });
+const envelope = z.object({
+  version: z.literal(1),
+  settings: z.unknown().optional(),
+  source: z.unknown().optional(),
+  webcam: z.string().max(256).nullable().catch(null),
+});
 
 /** Reads anything ever stored. Each part that is missing or damaged falls back on its own. */
 export function parseSavedState(value: unknown): SavedState {
@@ -21,5 +28,6 @@ export function parseSavedState(value: unknown): SavedState {
     version: 1,
     settings: settings.success ? settings.data : DEFAULT_SETTINGS,
     source: resumable ? source.data : null,
+    webcam: saved?.webcam ?? null,
   };
 }

@@ -1,8 +1,9 @@
 import { FlipVertical2, Pause, Play, Repeat, RotateCcw, Video, VideoOff } from 'lucide-react';
 import type { EngineState } from '../messaging/studio-protocol';
 import { cn } from './cn';
-import { engine } from './engine-store';
+import { type EngineView, engine } from './engine-store';
 import { type SiteAccess, useStruggling } from './hooks';
+import { problemNotice } from './messages';
 import { Button } from './primitives/button';
 
 export function StartButton({
@@ -14,20 +15,20 @@ export function StartButton({
   access: SiteAccess;
   className?: string;
 }) {
-  if (access.any === false) {
+  const running = state?.running ?? false;
+  if (access.any === false && !running) {
     return (
       <Button variant="primary" className={className} onClick={() => void access.change(true)}>
         Ativar no Meet
       </Button>
     );
   }
-  const running = state?.running ?? false;
   const Icon = running ? VideoOff : Video;
   return (
     <Button
       variant={running ? 'outline' : 'primary'}
       className={cn('min-w-[172px]', running && 'border-input', className)}
-      disabled={!running && !state?.source}
+      disabled={!running && (!state?.source || state.sourceError !== null)}
       onClick={() => engine.send({ type: running ? 'stop' : 'start' })}
     >
       <Icon aria-hidden />
@@ -84,11 +85,14 @@ const decimal = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 export function Stats({ state }: { state: EngineState | null }) {
   if (!state) return null;
   const { output, stats } = state;
+  const signal = state.source !== null && state.sourceError === null;
   const items: [string, string, string?][] = [
     ['Saída', `${output.width} × ${output.height}`],
-    ['FPS', decimal.format(stats.frameRate), ` de ${output.frameRate}`],
-    ['Processamento', `${decimal.format(stats.processingMs)} ms`],
-    ['Descartados/s', decimal.format(stats.dropped)],
+    signal
+      ? ['FPS', decimal.format(stats.frameRate), ` de ${output.frameRate}`]
+      : ['FPS', 'sem sinal'],
+    ['Processamento', signal ? `${decimal.format(stats.processingMs)} ms` : '--'],
+    ['Descartados/s', signal ? decimal.format(stats.dropped) : '--'],
   ];
   return (
     <dl
@@ -110,16 +114,21 @@ export function Stats({ state }: { state: EngineState | null }) {
 
 /** Things worth telling the user that do not replace the picture. */
 export function Notices({
-  state,
+  view: { state, siteLost },
   messages,
 }: {
-  state: EngineState | null;
+  view: EngineView;
   messages: (string | null)[];
 }) {
   const struggling = useStruggling(state);
   const all = [
     ...messages,
-    state?.siteLost ? 'A conexão com o site caiu. Selecione a câmera de novo no Meet.' : null,
+    siteLost
+      ? `A imagem no Meet congelou. ${state?.running ? '' : 'Inicie a câmera aqui. '}Depois desligue e ligue a câmera no Meet, ou selecione-a de novo.`
+      : null,
+    state?.failedSwitch
+      ? `${problemNotice(state.failedSwitch.code, state.failedSwitch.kind)} A fonte anterior continua ativa.`
+      : null,
     struggling
       ? 'Seu computador não está acompanhando esta configuração. Reduza a resolução ou os quadros por segundo.'
       : null,

@@ -43,7 +43,7 @@ O Meet espelha só o seu próprio preview, como em qualquer webcam. Os outros ve
 ## Privacidade
 
 - A webcam só fica ligada enquanto a imagem aparece no preview ou num site.
-- A captura de tela termina quando você para a câmera e fecha o estúdio.
+- A captura de tela termina quando você para a câmera. Para mostrar de novo, escolha a tela outra vez.
 - A extensão só acessa o Meet, e só depois que você ativa. **Configurações** desativa.
 - Um site só recebe vídeo quando seleciona esta câmera e tem permissão de câmera no Chrome.
 
@@ -60,8 +60,9 @@ O Meet espelha só o seu próprio preview, como em qualquer webcam. Os outros ve
 | Problema                     | Solução                                                                                    |
 | ---------------------------- | ------------------------------------------------------------------------------------------ |
 | A câmera não aparece no Meet | Confirme que o Meet está ativado e recarregue a aba                                        |
-| "Conexão com o site caiu"    | Selecione a câmera de novo no Meet                                                         |
+| "A imagem no Meet congelou"  | Desligue e ligue a câmera no Meet, ou selecione-a de novo                                  |
 | Webcam em uso                | Feche o outro app e clique em **Tentar de novo**                                           |
+| Webcam bloqueada no macOS    | Ajustes do Sistema, Privacidade e Segurança, Câmera, permita o Chrome e reabra-o           |
 | Tela bloqueada no macOS      | Ajustes do Sistema, Privacidade e Segurança, Gravação de Tela, permita o Chrome e reabra-o |
 | Imagem travando              | Reduza a resolução ou os quadros por segundo                                               |
 

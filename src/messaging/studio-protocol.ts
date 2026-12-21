@@ -1,7 +1,12 @@
 import type { OutputSettings } from '../shared/constants';
 import type { StudioErrorCode } from '../shared/errors';
 import { type StudioSettings, settingsSchema } from '../shared/settings';
-import { type SourceKind, type SourceSummary, sourceSchema } from '../shared/source';
+import {
+  type FailedSwitch,
+  type SourceKind,
+  type SourceSummary,
+  sourceSchema,
+} from '../shared/source';
 import { z } from './zod';
 
 export const studioCommandSchema = z.discriminatedUnion('type', [
@@ -36,6 +41,7 @@ export interface EngineState {
   /** A new source is being opened. The previous one stays on screen until it is ready. */
   opening: SourceKind | null;
   sourceError: StudioErrorCode | null;
+  failedSwitch: FailedSwitch | null;
   /** Pages holding a stream from the virtual camera, previews excluded. */
   siteConsumers: number;
   /** A site's connection failed and it has to select the camera again. */

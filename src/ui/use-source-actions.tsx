@@ -1,8 +1,10 @@
 import { type ReactNode, useRef, useState } from 'react';
 import type { EngineState } from '../messaging/studio-protocol';
 import type { FileSource, SourceKind, TextSource } from '../shared/source';
+import { webcamError } from '../sources/capture';
 import { engine } from './engine-store';
 import { useWebcams } from './hooks';
+import { problemNotice } from './messages';
 
 export const DEFAULT_TEXT: TextSource = {
   kind: 'text',
@@ -23,26 +25,27 @@ export function useSourceActions(state: EngineState | null, onWebcamBlocked?: ()
   const chooseWebcam = (deviceId: string) => engine.setSource({ kind: 'webcam', deviceId });
 
   const askForWebcam = async () => {
-    if (onWebcamBlocked) return onWebcamBlocked();
+    if (onWebcamBlocked) {
+      onWebcamBlocked();
+      return setNotice('Permita a webcam na aba do estúdio. Depois escolha Webcam aqui de novo.');
+    }
     try {
       const deviceId = await request();
       if (deviceId) chooseWebcam(deviceId);
-      else setNotice('Nenhuma webcam encontrada. Conecte uma e tente de novo.');
+      else setNotice(problemNotice('device-missing', 'webcam'));
     } catch (error) {
-      const missing = error instanceof DOMException && error.name === 'NotFoundError';
-      setNotice(
-        missing
-          ? 'Nenhuma webcam encontrada. Conecte uma e tente de novo.'
-          : 'O Chrome não liberou a webcam. Clique no ícone à esquerda do endereço desta página, permita a câmera e tente de novo.',
-      );
+      const code = error instanceof DOMException ? webcamError(error) : 'capture-failed';
+      setNotice(problemNotice(code, 'webcam'));
     }
   };
 
   const choose = (kind: SourceKind) => {
     setNotice(null);
+    // The request another page left in the address has been answered.
+    if (location.hash) location.hash = '';
     if (kind === 'webcam') {
-      const first = webcams[0]?.deviceId;
-      if (first) chooseWebcam(first);
+      const known = webcams.find(({ deviceId }) => deviceId === engine.lastWebcam) ?? webcams[0];
+      if (known) chooseWebcam(known.deviceId);
       else void askForWebcam();
     } else if (kind === 'video') video.current?.click();
     else if (kind === 'image') image.current?.click();

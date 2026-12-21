@@ -73,9 +73,18 @@ export default defineBackground(() => {
 
   const revokeSites = async (matches: string[]) => {
     if (!(await engineExists())) return;
+    const access = await Promise.all(
+      SITES.map(({ match }) => browser.permissions.contains({ origins: [match] })),
+    );
+    const othersLeft = access.includes(true);
     for (const match of matches) {
       await browser.runtime
-        .sendMessage({ target: 'engine', type: 'revoke-site', match } satisfies RevokeSite)
+        .sendMessage({
+          target: 'engine',
+          type: 'revoke-site',
+          match,
+          othersLeft,
+        } satisfies RevokeSite)
         .catch(() => {});
     }
   };

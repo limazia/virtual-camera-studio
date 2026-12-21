@@ -1,37 +1,25 @@
-import { ToggleGroup as ToggleGroupPrimitive } from 'radix-ui';
+import { RadioGroup } from 'radix-ui';
 import type { ComponentProps } from 'react';
 import { cn } from '@/src/ui/cn';
 
-/** One choice among a few. Exactly one item is always selected. */
-export function ToggleGroup({
-  className,
-  onValueChange,
-  ...props
-}: Omit<ComponentProps<typeof ToggleGroupPrimitive.Root>, 'type' | 'value' | 'onValueChange'> & {
-  value: string;
-  onValueChange: (value: string) => void;
-}) {
+/** One choice among a few, shown side by side. Arrow keys select, as in any radio group. */
+export function ToggleGroup({ className, ...props }: ComponentProps<typeof RadioGroup.Root>) {
   return (
-    <ToggleGroupPrimitive.Root
-      type="single"
-      onValueChange={(value: string) => value && onValueChange(value)}
+    <RadioGroup.Root
       className={cn(
         'grid auto-cols-fr grid-flow-col gap-0.5 rounded-md bg-accent p-0.5',
         className,
       )}
-      {...(props as object)}
+      {...props}
     />
   );
 }
 
-export function ToggleGroupItem({
-  className,
-  ...props
-}: ComponentProps<typeof ToggleGroupPrimitive.Item>) {
+export function ToggleGroupItem({ className, ...props }: ComponentProps<typeof RadioGroup.Item>) {
   return (
-    <ToggleGroupPrimitive.Item
+    <RadioGroup.Item
       className={cn(
-        'focus-ring min-h-11 cursor-pointer rounded-sm text-muted-foreground tabular-nums data-[state=on]:bg-card data-[state=on]:font-semibold data-[state=on]:text-foreground data-[state=on]:ring-1 data-[state=on]:ring-input',
+        'focus-ring min-h-11 cursor-pointer rounded-sm text-muted-foreground tabular-nums data-[state=checked]:bg-card data-[state=checked]:font-semibold data-[state=checked]:text-foreground data-[state=checked]:ring-1 data-[state=checked]:ring-input',
         className,
       )}
       {...props}

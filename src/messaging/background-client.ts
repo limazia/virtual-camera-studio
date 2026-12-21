@@ -19,5 +19,7 @@ export const revokeSiteSchema = z.object({
   target: z.literal('engine'),
   type: z.literal('revoke-site'),
   match: z.string(),
+  /** Another site can still use the camera. */
+  othersLeft: z.boolean(),
 });
 export type RevokeSite = z.infer<typeof revokeSiteSchema>;

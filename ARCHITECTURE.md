@@ -35,13 +35,13 @@ Motor: fonte -> ajustes -> tracking (opcional) -> saída
 
 **A câmera é uma adaptação da página, não um dispositivo do sistema.** Um script troca duas funções de `navigator.mediaDevices`. Só responde a pedidos que citam o id da câmera virtual; os outros seguem para o navegador sem alteração. O nome identifica a extensão.
 
-**Parar não encerra o track.** Se encerrasse, o site poderia abrir a webcam sozinho. O site recebe o quadro "Câmera parada".
+**Parar não encerra o track.** Se encerrasse, o site poderia abrir a webcam sozinho. O site recebe o quadro "Câmera parada". A captura de tela termina na hora. A webcam só continua se um preview estiver visível. Desativar o último site também para a câmera.
 
 **Ids com prefixo fixo.** Se a extensão não responder, um id salvo ainda é reconhecido e o pedido falha. Sem isso, o navegador trataria o id como sugestão e abriria a webcam.
 
-**A fonte anterior fica até a próxima estar pronta.** Cancelar o seletor de tela não interrompe nada.
+**A fonte anterior fica até a próxima estar pronta.** Cancelar o seletor de tela, ou escolher uma fonte que não abre, não interrompe nada.
 
-**Estado só no motor.** A interface o assina com `useSyncExternalStore`, por isso não há Zustand. O motor não acessa `chrome.storage`: a interface salva, e o service worker entrega o estado salvo ao criar o motor.
+**Estado só no motor.** A interface o assina com `useSyncExternalStore`, por isso não há Zustand. O motor não acessa `chrome.storage`: a interface salva o que o motor informa, nunca o próprio clique, para duas páginas abertas não se desfazerem. O service worker entrega o estado salvo ao criar o motor.
 
 **WebCodecs só pelo `VideoFrame`.** O WebRTC já codifica.
 

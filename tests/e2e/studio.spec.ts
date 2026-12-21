@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Page, Worker } from '@playwright/test';
 import {
   chooseSource,
   expect,
@@ -7,6 +7,7 @@ import {
   sourceButton,
   stage,
   startCamera,
+  stopCamera,
   test,
 } from './fixtures';
 
@@ -145,13 +146,13 @@ test('plays, pauses and loops a local video at full rate with the studio hidden'
   await expect(studio.getByRole('button', { name: 'Pausar' })).toBeVisible();
 });
 
-test('explains a file it cannot open and recovers', async ({ openStudio }) => {
+test('explains a file it cannot open and keeps the working source', async ({ openStudio }) => {
   const studio = await openStudio();
   await studio
     .locator('[data-file="image"]')
     .setInputFiles({ name: 'x.png', mimeType: 'image/png', buffer: Buffer.from('nope') });
-  await expect(stage(studio)).toContainText('O Chrome não consegue abrir este arquivo');
-  await chooseSource(studio, 'pattern');
+  await expect(studio.getByText('O Chrome não consegue abrir este arquivo')).toBeVisible();
+  await expect(sourceButton(studio, 'pattern')).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => picture(studio)).toBe('pattern');
 });
 
@@ -206,7 +207,6 @@ test('can be operated by keyboard and remembers the theme', async ({ openStudio 
   await expect(studio.getByRole('button', { name: 'Configurações' })).toBeFocused();
   await studio.getByRole('radio', { name: '720p' }).focus();
   await studio.keyboard.press('ArrowRight');
-  await studio.keyboard.press('Space');
   await expect(studio.getByRole('radio', { name: '1080p' })).toBeChecked();
   await studio.reload();
   await expect(studio.locator('html')).toHaveAttribute('data-theme', 'dark');
@@ -225,4 +225,134 @@ test.describe('screen capture', () => {
     await studio.waitForTimeout(500);
     await expect(sourceButton(studio, 'screen')).toHaveAttribute('aria-pressed', 'false');
   });
+
+  test('ends the capture when the camera stops, with the studio still open', async ({
+    openStudio,
+  }) => {
+    const studio = await openStudio();
+    await chooseSource(studio, 'screen');
+    await startCamera(studio);
+    await stopCamera(studio);
+    await expect(sourceButton(studio, 'screen')).toHaveAttribute('aria-pressed', 'false');
+    await expect(stage(studio)).toContainText('Escolha o que a câmera vai mostrar');
+  });
+});
+
+const savedSource = (worker: Worker) =>
+  worker.evaluate(async () => {
+    const { studio } = await chrome.storage.local.get<{ studio?: { source: { kind: string } } }>(
+      'studio',
+    );
+    return studio?.source?.kind ?? null;
+  });
+
+const openPanel = async (studio: Page) => {
+  const panel = await studio.context().newPage();
+  await panel.setViewportSize({ width: 360, height: 800 });
+  await panel.goto(studio.url().replace('studio.html', 'sidepanel.html'));
+  await expect(panel.getByLabel('Fonte')).toBeEnabled();
+  return panel;
+};
+
+test('never brings the webcam back after another choice', async ({
+  context,
+  openStudio,
+  worker,
+}) => {
+  await context.grantPermissions(['camera', 'microphone']);
+  const studio = await openStudio();
+  await chooseSource(studio, 'webcam');
+  await expect.poll(() => savedSource(worker)).toBe('webcam');
+
+  const panel = await openPanel(studio);
+  await panel.getByLabel('Fonte').selectOption('pattern');
+  await expect.poll(() => savedSource(worker)).toBe('pattern');
+  await studio.bringToFront();
+  await studio.getByRole('button', { name: 'Espelhar' }).click();
+  await studio.waitForTimeout(700);
+  expect(await savedSource(worker)).toBe('pattern');
+
+  await chooseSource(studio, 'webcam');
+  await expect.poll(() => savedSource(worker)).toBe('webcam');
+  await studio.locator('[data-file="image"]').setInputFiles(await halves(studio));
+  await expect.poll(() => savedSource(worker)).toBeNull();
+});
+
+test('tells the user when a crash froze the site, until the site is back', async ({
+  openSite,
+  openStudio,
+  worker,
+}) => {
+  const studio = await openStudio();
+  await startCamera(studio);
+  const site = await openSite();
+  await openVirtualCamera(site);
+  await expect.poll(() => picture(site)).toBe('pattern');
+  await worker.evaluate(() => chrome.offscreen.closeDocument());
+  await studio.bringToFront();
+  const notice = studio.getByText('A imagem no Meet congelou');
+  await expect(notice).toBeVisible();
+  await startCamera(studio);
+  await expect(notice).toBeVisible();
+  await site.bringToFront();
+  await openVirtualCamera(site);
+  await studio.bringToFront();
+  await expect(notice).toBeHidden();
+  await expect(stage(studio)).toContainText('No ar');
+});
+
+test.describe('two webcams', () => {
+  test.use({ switches: ['--use-fake-device-for-media-stream=device-count=2'] });
+
+  test('comes back to the webcam used last', async ({ context, openStudio }) => {
+    await context.grantPermissions(['camera', 'microphone']);
+    const studio = await openStudio();
+    await chooseSource(studio, 'webcam');
+    const device = studio.getByLabel('Dispositivo');
+    await expect(device.locator('option')).toHaveCount(2);
+    const second = await device.locator('option').nth(1).getAttribute('value');
+    await device.selectOption({ index: 1 });
+    await expect(device).toHaveValue(second ?? '');
+    await chooseSource(studio, 'pattern');
+    await chooseSource(studio, 'webcam');
+    await expect(device).toHaveValue(second ?? '');
+  });
+});
+
+test('guides the user from the side panel to the webcam permission', async ({ openStudio }) => {
+  const studio = await openStudio();
+  const panel = await openPanel(studio);
+  await panel.getByLabel('Fonte').selectOption('webcam');
+  await expect(studio.getByText('Para usar a webcam, clique em Webcam')).toBeVisible();
+  await expect(panel.getByText('Permita a webcam na aba do estúdio')).toBeAttached();
+  await chooseSource(studio, 'text');
+  await expect(studio.getByText('Para usar a webcam, clique em Webcam')).toBeHidden();
+});
+
+test('lets the side panel pick another file of the same kind', async ({ openStudio }) => {
+  const studio = await openStudio();
+  const panel = await openPanel(studio);
+  await panel.locator('[data-file="image"]').setInputFiles(await halves(studio));
+  const chooser = panel.waitForEvent('filechooser');
+  await panel.getByRole('button', { name: 'Escolher outra imagem' }).click();
+  await chooser;
+});
+
+test('fits narrow screens, with readable text and focus in reading order', async ({
+  openStudio,
+}) => {
+  const studio = await openStudio();
+  await chooseSource(studio, 'text');
+  for (const width of [320, 390, 768, 1440]) {
+    await studio.setViewportSize({ width, height: 844 });
+    const layout = await studio.evaluate(() => ({
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      font: getComputedStyle(document.body).fontSize,
+    }));
+    expect(layout, `${width} px`).toEqual({ overflow: 0, font: '14px' });
+  }
+  await studio.setViewportSize({ width: 390, height: 844 });
+  await studio.getByRole('button', { name: 'Iniciar câmera' }).focus();
+  await studio.keyboard.press('Tab');
+  await expect(sourceButton(studio, 'webcam')).toBeFocused();
 });
