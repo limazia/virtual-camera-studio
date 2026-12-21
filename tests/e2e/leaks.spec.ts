@@ -1,0 +1,48 @@
+import {
+  chooseSource,
+  engineTarget,
+  expect,
+  LABEL,
+  listCameras,
+  startCamera,
+  stopCamera,
+  test,
+} from './fixtures';
+
+test('thirty cycles leave no connection, webcam or growing memory behind', async ({
+  context,
+  openSite,
+  openStudio,
+}) => {
+  test.setTimeout(90_000);
+  await context.grantPermissions(['camera', 'microphone']);
+  const studio = await openStudio();
+  const site = await openSite();
+  await listCameras(site);
+  const engine = await engineTarget(context);
+  const heap: number[] = [];
+
+  for (let round = 0; round < 3; round++) {
+    for (let cycle = 0; cycle < 10; cycle++) {
+      await chooseSource(studio, cycle % 2 ? 'pattern' : 'webcam');
+      await startCamera(studio);
+      await site.evaluate(async (label) => {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const deviceId = devices.find((device) => device.label === label)?.deviceId ?? '';
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { deviceId: { exact: deviceId } },
+        });
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        for (const track of stream.getTracks()) track.stop();
+      }, LABEL);
+      await stopCamera(studio);
+    }
+    await studio.waitForTimeout(500);
+    const { heapKb, connections } = await engine.usage();
+    // The studio's own preview.
+    expect(connections).toBe(1);
+    heap.push(heapKb);
+  }
+  const [, second = 0, third = 0] = heap;
+  expect(third - second, `heap in KB after 10, 20 and 30 cycles: ${heap}`).toBeLessThan(300);
+});
