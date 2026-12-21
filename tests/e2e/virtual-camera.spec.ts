@@ -215,3 +215,30 @@ test('cuts the feed when the camera is blocked during use', async ({ context, op
   });
   await expect(site.locator('#info')).toContainText(', 0 FPS, live');
 });
+
+test('shows the physical webcam, keeps it with the studio closed and remembers it', async ({
+  context,
+  openSite,
+  openStudio,
+}) => {
+  // Without an origin: Playwright cannot name an extension page here.
+  await context.grantPermissions(['camera', 'microphone']);
+  const studio = await openStudio();
+  await studio.locator('#source').selectOption({ label: 'fake_device_0' });
+  await expect.poll(() => picture(studio)).toMatch(/^other/);
+  await studio.locator('#toggle').click();
+  const site = await openSite();
+  await openVirtualCamera(site);
+  await expect.poll(() => picture(site)).toMatch(/^other/);
+  await expect(site.locator('#info')).toContainText(/1280 × 720, (2[4-9]|3[0-2]) FPS/);
+
+  await studio.reload();
+  await expect(studio.locator('#source option:checked')).toHaveText('fake_device_0');
+  await studio.locator('#toggle').click();
+  await expect.poll(() => picture(site)).toBe('standby');
+  await studio.locator('#toggle').click();
+  await expect.poll(() => picture(site)).toMatch(/^other/);
+  await studio.close();
+  await expect(site.locator('#info')).toContainText(/ (2[4-9]|3[0-2]) FPS/);
+  await expect.poll(() => picture(site)).toMatch(/^other/);
+});

@@ -24,3 +24,16 @@ button {
   padding: 0 16px;
   font: inherit;
 }
+
+.source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+select {
+  min-height: 44px;
+  max-width: 100%;
+  font: inherit;
+}

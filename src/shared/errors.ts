@@ -4,7 +4,10 @@ export type StudioErrorCode =
   | 'connection-failed'
   | 'permission-denied'
   | 'invalid-request'
-  | 'capture-failed';
+  | 'capture-failed'
+  | 'device-missing'
+  | 'device-busy'
+  | 'source-ended';
 
 export class StudioError extends Error {
   override readonly name = 'StudioError';

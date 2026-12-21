@@ -54,6 +54,7 @@ export const test = base.extend<Fixtures>({
     await use(async () => {
       const page = await context.newPage();
       await page.goto(`chrome-extension://${new URL(worker.url()).host}/studio.html`);
+      await page.locator('#source').selectOption('pattern');
       await base.expect(page.locator('#toggle')).toBeEnabled();
       return page;
     });
@@ -81,16 +82,16 @@ export async function openVirtualCamera(page: Page): Promise<void> {
   await expect(page.locator('#info')).toContainText(`${LABEL}: `);
 }
 
-/** Recognises the two pictures the engine can send by sampling the middle of the green bar. */
+/** Recognises the two pictures the engine can send by sampling the magenta bar, a colour Chrome's fake webcam never shows. */
 export const picture = (page: Page) =>
   page.evaluate(() => {
     const video = document.querySelector('video');
     if (!video?.videoWidth) return 'none';
     const ctx = new OffscreenCanvas(1, 1).getContext('2d');
     if (!ctx) return 'none';
-    ctx.drawImage(video, video.videoWidth / 2, video.videoHeight / 4, 1, 1, 0, 0, 1, 1);
+    ctx.drawImage(video, (video.videoWidth * 4.5) / 7, video.videoHeight / 4, 1, 1, 0, 0, 1, 1);
     const [r = 0, g = 0, b = 0] = ctx.getImageData(0, 0, 1, 1).data;
-    if (g > 130 && r < 110 && b < 130) return 'pattern';
+    if (r > 150 && b > 150 && g < 90) return 'pattern';
     return Math.max(r, g, b) < 60 ? 'standby' : `other ${r},${g},${b}`;
   });
 

@@ -7,12 +7,15 @@ import {
 } from '../messaging/consumer-protocol';
 import {
   type EngineState,
+  type Source,
   STUDIO_PORT,
   type StudioEvent,
   studioCommandSchema,
 } from '../messaging/studio-protocol';
 import { DEFAULT_OUTPUT, MAX_CONSUMERS } from '../shared/constants';
 import { isAllowedOrigin, SITES } from '../shared/sites';
+import { SourceManager, type SourceStatus } from '../sources/source-manager';
+import { openWebcam } from '../sources/webcam';
 import { CameraSender } from '../transport/sender';
 import { Pipeline } from './pipeline';
 import { checkScreenCapture } from './screen-check';
@@ -30,9 +33,12 @@ export class Engine {
   private readonly consumers = new Map<Port, Consumer>();
   private readonly studios = new Set<Port>();
   private readonly pipeline: Pipeline;
+  private readonly webcam: SourceManager;
   private idleTimer: ReturnType<typeof setTimeout> | undefined;
   private state: EngineState = {
     running: false,
+    source: null,
+    sourceError: null,
     siteConsumers: 0,
     siteLost: false,
     output: DEFAULT_OUTPUT,
@@ -44,6 +50,10 @@ export class Engine {
       this.state = { ...this.state, stats };
       this.broadcast();
     });
+    this.webcam = new SourceManager(
+      (source) => openWebcam(source, this.state.output),
+      (status) => this.showWebcam(status),
+    );
     this.scheduleIdleClose();
   }
 
@@ -82,10 +92,36 @@ export class Engine {
         port.postMessage({ type: 'screen-capture-result', ...result } satisfies StudioEvent);
         return;
       }
-      this.state = { ...this.state, running: command.data.type === 'start' };
+      if (command.data.type === 'set-source') this.setSource(command.data.source);
+      else this.state = { ...this.state, running: command.data.type === 'start' };
       this.refresh();
     });
     port.postMessage({ type: 'state', state: this.state } satisfies StudioEvent);
+  }
+
+  private setSource(source: Source): void {
+    this.state = { ...this.state, source, sourceError: null };
+    if (source.kind === 'pattern') this.pipeline.show({ kind: 'pattern' });
+    else if (this.sourceNeeded()) this.webcam.retry(source);
+  }
+
+  /** The webcam light must be off unless its picture is going somewhere. */
+  private sourceNeeded(): boolean {
+    return this.count('preview') > 0 || (this.state.running && this.count('site') > 0);
+  }
+
+  private showWebcam(status: SourceStatus): void {
+    if (this.state.source?.kind !== 'webcam') return;
+    const code = status.status === 'error' ? status.code : null;
+    if (status.status === 'live') {
+      const { readable } = new MediaStreamTrackProcessor({ track: status.track });
+      this.pipeline.show({ kind: 'frames', frames: readable });
+    }
+    if (status.status === 'error') this.pipeline.show({ kind: 'card', text: 'Fonte interrompida' });
+    // Drops the last picture, so an old one never reappears when the webcam comes back.
+    if (status.status === 'idle') this.pipeline.show({ kind: 'card', text: 'Abrindo câmera' });
+    this.state = { ...this.state, sourceError: code };
+    this.broadcast();
   }
 
   private connectConsumer(port: Port, kind: Consumer['kind']): void {
@@ -130,6 +166,8 @@ export class Engine {
 
   private refresh(): void {
     this.state = { ...this.state, siteConsumers: this.count('site') };
+    const { source } = this.state;
+    this.webcam.update(source?.kind === 'webcam' && this.sourceNeeded() ? source : null);
     this.pipeline.update(this.pipelineState());
     this.broadcast();
     this.scheduleIdleClose();

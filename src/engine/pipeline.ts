@@ -1,5 +1,10 @@
 import PipelineWorker from '../pipeline/pipeline.worker?worker';
-import type { PipelineMessage, PipelineReport, PipelineState } from '../pipeline/worker-protocol';
+import type {
+  Picture,
+  PipelineMessage,
+  PipelineReport,
+  PipelineState,
+} from '../pipeline/worker-protocol';
 
 export class Pipeline {
   readonly previewTrack: MediaStreamTrack;
@@ -22,6 +27,10 @@ export class Pipeline {
 
   update(state: PipelineState): void {
     this.post({ type: 'update', state });
+  }
+
+  show(picture: Picture): void {
+    this.post({ type: 'picture', picture }, picture.kind === 'frames' ? [picture.frames] : []);
   }
 
   private post(message: PipelineMessage, transfer: Transferable[] = []): void {

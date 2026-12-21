@@ -8,6 +8,12 @@ export interface PipelineState {
   programActive: boolean;
 }
 
+/** What the source output shows. Frames keep the last picture until the first new one arrives. */
+export type Picture =
+  | { kind: 'pattern' }
+  | { kind: 'card'; text: string }
+  | { kind: 'frames'; frames: ReadableStream<VideoFrame> };
+
 export type PipelineMessage =
   | {
       type: 'init';
@@ -15,6 +21,7 @@ export type PipelineMessage =
       program: WritableStream<VideoFrame>;
       state: PipelineState;
     }
-  | { type: 'update'; state: PipelineState };
+  | { type: 'update'; state: PipelineState }
+  | { type: 'picture'; picture: Picture };
 
 export type PipelineReport = PipelineStats;

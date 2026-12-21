@@ -1,7 +1,8 @@
 import { nextTick } from './clock';
-import { drawStandby, drawTestPattern } from './scenes';
+import { coverRect } from './geometry';
+import { drawCard, drawTestPattern } from './scenes';
 import { FrameSink } from './sink';
-import type { PipelineMessage, PipelineReport, PipelineState } from './worker-protocol';
+import type { Picture, PipelineMessage, PipelineReport, PipelineState } from './worker-protocol';
 
 /** The standby picture never changes, so a few frames per second keep the stream alive. */
 const STANDBY_FPS = 5;
@@ -21,17 +22,58 @@ let window = { sinceMs: 0, frames: 0, busyMs: 0 };
 
 const capture = (nowMs: number) => new VideoFrame(canvas, { timestamp: Math.round(nowMs * 1000) });
 
+let picture: Exclude<Picture, { kind: 'frames' }> | { kind: 'frames' } = {
+  kind: 'card',
+  text: 'Escolha uma fonte',
+};
+let latest: VideoFrame | undefined;
+let reader: ReadableStreamDefaultReader<VideoFrame> | undefined;
+
+function drawPicture(): void {
+  if (picture.kind === 'pattern') drawTestPattern(ctx, index, new Date());
+  else if (picture.kind === 'card') drawCard(ctx, picture.text);
+  else if (latest) {
+    const { width, height } = canvas;
+    const rect = coverRect(latest.displayWidth, latest.displayHeight, width, height);
+    ctx.drawImage(latest, rect.x, rect.y, rect.width, rect.height);
+  }
+}
+
+function keep(frame: VideoFrame | undefined): void {
+  latest?.close();
+  latest = frame;
+}
+
+async function show(next: Picture): Promise<void> {
+  void reader?.cancel().catch(() => {});
+  reader = undefined;
+  if (next.kind !== 'frames') {
+    keep(undefined);
+    picture = next;
+    return;
+  }
+  const current = next.frames.getReader();
+  reader = current;
+  for (;;) {
+    const { done, value } = await current.read();
+    if (done) return;
+    if (reader !== current) return value.close();
+    keep(value);
+    picture = { kind: 'frames' };
+  }
+}
+
 function render(nowMs: number): void {
   const programShowsSource = state.programActive && state.running;
   if (state.previewActive || programShowsSource) {
-    drawTestPattern(ctx, index, new Date());
+    drawPicture();
     const frame = capture(nowMs);
     if (programShowsSource) program.offer(frame.clone());
     preview.offer(frame);
   }
   const standbyEvery = Math.round(state.output.frameRate / STANDBY_FPS);
   if (state.programActive && !state.running && index % standbyEvery === 0) {
-    drawStandby(ctx);
+    drawCard(ctx, 'Câmera parada');
     program.offer(capture(nowMs));
   }
 }
@@ -76,6 +118,10 @@ function apply(next: PipelineState): void {
 }
 
 self.onmessage = ({ data }: MessageEvent<PipelineMessage>) => {
+  if (data.type === 'picture') {
+    void show(data.picture).catch(() => {});
+    return;
+  }
   if (data.type === 'init') {
     preview = new FrameSink(data.preview.getWriter());
     program = new FrameSink(data.program.getWriter());

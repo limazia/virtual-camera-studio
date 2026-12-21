@@ -24,7 +24,7 @@ export function drawTestPattern(ctx: Context, index: number, now: Date): void {
   ctx.fillRect((index * width * 0.005) % (width - marker), height * 0.96, marker, height * 0.02);
 }
 
-export function drawStandby(ctx: Context): void {
+export function drawCard(ctx: Context, text: string): void {
   const { width, height } = ctx.canvas;
   ctx.fillStyle = INK;
   ctx.fillRect(0, 0, width, height);
@@ -32,5 +32,5 @@ export function drawStandby(ctx: Context): void {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = `600 ${Math.round(height * 0.07)}px system-ui, sans-serif`;
-  ctx.fillText('Câmera parada', width / 2, height / 2);
+  ctx.fillText(text, width / 2, height / 2);
 }
