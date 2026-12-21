@@ -30,7 +30,13 @@ export class Pipeline {
   }
 
   show(picture: Picture): void {
-    this.post({ type: 'picture', picture }, picture.kind === 'frames' ? [picture.frames] : []);
+    const transfer =
+      picture.kind === 'frames'
+        ? [picture.frames]
+        : picture.kind === 'image'
+          ? [picture.bitmap]
+          : [];
+    this.post({ type: 'picture', picture }, transfer);
   }
 
   private post(message: PipelineMessage, transfer: Transferable[] = []): void {

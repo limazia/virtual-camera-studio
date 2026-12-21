@@ -1,0 +1,89 @@
+@import "tailwindcss" source("../..");
+@import "tw-animate-css";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+@custom-variant can-hover (@media (hover: hover) and (pointer: fine));
+
+:root {
+  color-scheme: light;
+  --background: oklch(0.965 0.003 250);
+  --foreground: oklch(0.23 0.01 250);
+  --card: oklch(0.995 0.001 250);
+  --accent: oklch(0.94 0.004 250);
+  --muted-foreground: oklch(0.46 0.012 250);
+  --border: oklch(0.87 0.006 250);
+  --input: oklch(0.62 0.01 250);
+  --primary: oklch(0.23 0.01 250);
+  --primary-foreground: oklch(0.985 0.002 250);
+  /* Tally light: the only colour in the interface, on while a site uses the camera. */
+  --live: oklch(0.54 0.2 27);
+  --live-foreground: oklch(0.99 0.005 27);
+  /* The stage stays dark in both themes so the picture is judged against the same background. */
+  --stage: oklch(0.17 0.006 250);
+  --stage-raised: oklch(0.24 0.006 250);
+  --stage-foreground: oklch(0.93 0.004 250);
+  --stage-muted: oklch(0.74 0.008 250);
+  --overlay: oklch(0.1 0.005 250 / 0.6);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --background: oklch(0.185 0.006 250);
+  --foreground: oklch(0.94 0.004 250);
+  --card: oklch(0.22 0.007 250);
+  --accent: oklch(0.275 0.008 250);
+  --muted-foreground: oklch(0.73 0.01 250);
+  --border: oklch(0.325 0.009 250);
+  --input: oklch(0.6 0.01 250);
+  --primary: oklch(0.94 0.004 250);
+  --primary-foreground: oklch(0.2 0.008 250);
+  --stage: oklch(0.145 0.005 250);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-live: var(--live);
+  --color-live-foreground: var(--live-foreground);
+  --color-stage: var(--stage);
+  --color-stage-raised: var(--stage-raised);
+  --color-stage-foreground: var(--stage-foreground);
+  --color-stage-muted: var(--stage-muted);
+  --color-overlay: var(--overlay);
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-lg: 16px;
+  --text-xl: 20px;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --font-sans: ui-sans-serif, -apple-system, "Segoe UI", sans-serif;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-size: 14px;
+    line-height: 1.45;
+  }
+}
+
+@utility focus-ring {
+  outline: none;
+  &:focus-visible {
+    outline: 2px solid var(--foreground);
+    outline-offset: 2px;
+  }
+}

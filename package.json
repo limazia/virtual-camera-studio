@@ -17,16 +17,30 @@
     "format": "biome check --write .",
     "test": "vitest run",
     "test:e2e": "npm run build:e2e && playwright test",
-    "test:page": "node test-page/server.mjs"
+    "test:page": "node test-page/server.mjs",
+    "test:performance": "npm run build:e2e && node tests/performance/measure.ts"
   },
   "dependencies": {
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.94.0",
+    "radix-ui": "^1.9.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwind-merge": "^3.7.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",
     "@playwright/test": "^1.66.1",
+    "@tailwindcss/vite": "^4.3.5",
     "@types/chrome": "^0.3.10",
     "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@wxt-dev/module-react": "^1.2.2",
+    "tailwindcss": "^4.3.5",
+    "tw-animate-css": "^1.5.0",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2",
     "wxt": "^0.21.5"

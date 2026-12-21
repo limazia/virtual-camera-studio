@@ -1,0 +1,25 @@
+import { z } from '../messaging/zod';
+import { DEFAULT_SETTINGS, type StudioSettings, settingsSchema } from './settings';
+import { type Source, sourceSchema } from './source';
+
+export interface SavedState {
+  version: 1;
+  settings: StudioSettings;
+  source: Source | null;
+}
+
+const envelope = z.object({ version: z.literal(1), settings: z.unknown(), source: z.unknown() });
+
+/** Reads anything ever stored. Each part that is missing or damaged falls back on its own. */
+export function parseSavedState(value: unknown): SavedState {
+  const saved = envelope.safeParse(value).data;
+  const settings = settingsSchema.safeParse(saved?.settings);
+  const source = sourceSchema.safeParse(saved?.source);
+  // A capture needs a new choice in the browser's picker, so it cannot be resumed.
+  const resumable = source.success && !['screen', 'window'].includes(source.data.kind);
+  return {
+    version: 1,
+    settings: settings.success ? settings.data : DEFAULT_SETTINGS,
+    source: resumable ? source.data : null,
+  };
+}

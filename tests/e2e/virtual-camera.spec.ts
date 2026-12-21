@@ -1,4 +1,5 @@
 import {
+  chooseSource,
   engineTarget,
   expect,
   LABEL,
@@ -6,6 +7,10 @@ import {
   openVirtualCamera,
   PAGE_URL,
   picture,
+  sourceButton,
+  stage,
+  startCamera,
+  stopCamera,
   test,
 } from './fixtures';
 
@@ -17,7 +22,7 @@ test('is listed next to the physical camera', async ({ openSite }) => {
 
 test('leaves a generic camera request to the browser', async ({ openSite, openStudio }) => {
   const studio = await openStudio();
-  await studio.locator('#toggle').click();
+  await startCamera(studio);
   const site = await openSite();
   const label = await site.evaluate(async () => {
     const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
@@ -35,14 +40,14 @@ test('delivers the source, and stopping shows a card without ending the track', 
   const site = await openSite();
   await openVirtualCamera(site);
   await expect.poll(() => picture(site)).toBe('standby');
-  await expect(studio.locator('#status')).toContainText('Câmera parada. O site vê');
+  await expect(stage(studio)).toContainText('O site vê');
 
-  await studio.locator('#toggle').click();
-  await expect(studio.locator('#status')).toContainText('No ar');
+  await startCamera(studio);
+  await expect(stage(studio)).toContainText('No ar');
   await expect.poll(() => picture(site)).toBe('pattern');
   await expect(site.locator('#info')).toContainText(/1280 × 720, (2[4-9]|3[0-2]) FPS, live/);
 
-  await studio.locator('#toggle').click();
+  await stopCamera(studio);
   await expect.poll(() => picture(site)).toBe('standby');
   await expect(site.locator('#info')).toContainText('live');
   await expect.poll(() => picture(studio)).toBe('pattern');
@@ -60,7 +65,7 @@ test('keeps streaming with the studio closed, then shuts the engine down', async
           .length,
     );
   let studio = await openStudio();
-  await studio.locator('#toggle').click();
+  await startCamera(studio);
   const site = await openSite();
   await openVirtualCamera(site);
   await studio.close();
@@ -69,7 +74,7 @@ test('keeps streaming with the studio closed, then shuts the engine down', async
   expect(await engines()).toBe(1);
 
   studio = await openStudio();
-  await studio.locator('#toggle').click();
+  await stopCamera(studio);
   await studio.close();
   await site.close();
   await expect.poll(engines, { timeout: 12_000 }).toBe(0);
@@ -144,7 +149,7 @@ test('leaves nothing connected after quick reopening, and stays offline', async 
     if (url.protocol.startsWith('http') && url.hostname !== 'localhost') external.push(url.href);
   });
   const studio = await openStudio();
-  await studio.locator('#toggle').click();
+  await startCamera(studio);
   const site = await openSite();
   await listCameras(site);
   const distinctIds = await site.evaluate(async (label) => {
@@ -159,7 +164,7 @@ test('leaves nothing connected after quick reopening, and stays offline', async 
     return ids.size;
   }, LABEL);
   expect(distinctIds).toBe(10);
-  await expect(studio.locator('#status')).toContainText('nenhum site usando');
+  await expect(stage(studio)).toContainText('Câmera ligada');
   await openVirtualCamera(site);
   await expect.poll(() => picture(site)).toBe('pattern');
   const engine = await engineTarget(context);
@@ -224,19 +229,19 @@ test('shows the physical webcam, keeps it with the studio closed and remembers i
   // Without an origin: Playwright cannot name an extension page here.
   await context.grantPermissions(['camera', 'microphone']);
   const studio = await openStudio();
-  await studio.locator('#source').selectOption({ label: 'fake_device_0' });
+  await chooseSource(studio, 'webcam');
   await expect.poll(() => picture(studio)).toMatch(/^other/);
-  await studio.locator('#toggle').click();
+  await startCamera(studio);
   const site = await openSite();
   await openVirtualCamera(site);
   await expect.poll(() => picture(site)).toMatch(/^other/);
   await expect(site.locator('#info')).toContainText(/1280 × 720, (2[4-9]|3[0-2]) FPS/);
 
   await studio.reload();
-  await expect(studio.locator('#source option:checked')).toHaveText('fake_device_0');
-  await studio.locator('#toggle').click();
+  await expect(sourceButton(studio, 'webcam')).toHaveAttribute('aria-pressed', 'true');
+  await stopCamera(studio);
   await expect.poll(() => picture(site)).toBe('standby');
-  await studio.locator('#toggle').click();
+  await startCamera(studio);
   await expect.poll(() => picture(site)).toMatch(/^other/);
   await studio.close();
   await expect(site.locator('#info')).toContainText(/ (2[4-9]|3[0-2]) FPS/);

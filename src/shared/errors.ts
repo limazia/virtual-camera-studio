@@ -7,7 +7,10 @@ export type StudioErrorCode =
   | 'capture-failed'
   | 'device-missing'
   | 'device-busy'
-  | 'source-ended';
+  | 'source-ended'
+  | 'cancelled'
+  | 'screen-blocked'
+  | 'unsupported-file';
 
 export class StudioError extends Error {
   override readonly name = 'StudioError';

@@ -1,89 +1,146 @@
-import { describe, expect, it, vi } from 'vitest';
-import { coverRect } from '../pipeline/geometry';
+import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
+import type { Picture } from '../pipeline/worker-protocol';
 import { StudioError } from '../shared/errors';
-import { SourceManager } from './source-manager';
+import type { SourceRequest } from '../shared/source';
+import type { SourceHandle } from './handle';
+import { SourceManager, type SourceView } from './source-manager';
 
-class FakeTrack extends EventTarget {
-  readyState = 'live';
-  stop = vi.fn(() => {
-    this.readyState = 'ended';
-  });
-}
-const webcam = (deviceId: string) => ({ kind: 'webcam' as const, deviceId });
+const webcam = (deviceId: string): SourceRequest => ({ kind: 'webcam', deviceId });
+const SCREEN: SourceRequest = { kind: 'screen' };
 const flush = () => new Promise((resolve) => setTimeout(resolve));
+const ON = { visible: true, held: true };
 
-function setup() {
-  const opened: { id: string; track: FakeTrack; finish: () => void; fail: (e: Error) => void }[] =
-    [];
-  const open = vi.fn(
-    ({ deviceId }: { deviceId: string }) =>
-      new Promise<MediaStreamTrack>((resolve, reject) => {
-        const track = new FakeTrack();
-        const result = track as unknown as MediaStreamTrack;
-        opened.push({ id: deviceId, track, finish: () => resolve(result), fail: reject });
-      }),
-  );
-  const onChange = vi.fn();
-  return { opened, open, onChange, manager: new SourceManager(open, onChange) };
+interface Attempt {
+  request: SourceRequest;
+  signal: AbortSignal;
+  track: EventTarget;
+  handle: SourceHandle & { close: ReturnType<typeof vi.fn> };
+  finish: () => Promise<unknown>;
+  fail: (error: Error) => Promise<unknown>;
 }
+let opened: Attempt[];
+let view: SourceView;
+let onPicture: Mock<(picture: Picture) => void>;
+let manager: SourceManager;
+const at = (index: number) => opened[index] as Attempt;
+
+beforeEach(() => {
+  opened = [];
+  onPicture = vi.fn();
+  manager = new SourceManager(
+    (request, signal) =>
+      new Promise((resolve, reject) => {
+        const track = new EventTarget();
+        const handle = {
+          picture: { kind: 'card' as const, text: `picture ${opened.length}` },
+          track: track as MediaStreamTrack,
+          close: vi.fn(),
+        };
+        opened.push({
+          request,
+          signal,
+          track,
+          handle,
+          finish: () => {
+            resolve(handle);
+            return flush();
+          },
+          fail: (error) => {
+            reject(error);
+            return flush();
+          },
+        });
+      }),
+    onPicture,
+    (next) => {
+      view = next;
+    },
+  );
+  manager.setDemand(ON);
+});
 
 describe('SourceManager', () => {
-  it('opens once and reports the live track', async () => {
-    const { manager, opened, open, onChange } = setup();
-    manager.update(webcam('a'));
-    manager.update(webcam('a'));
-    opened[0]?.finish();
-    await flush();
-    expect(open).toHaveBeenCalledOnce();
-    expect(onChange).toHaveBeenLastCalledWith({ status: 'live', track: opened[0]?.track });
+  it('keeps the current source until the next one is ready', async () => {
+    manager.select(webcam('a'));
+    await at(0).finish();
+    manager.select(webcam('b'));
+    expect(view).toMatchObject({ source: webcam('a'), opening: 'webcam' });
+    expect(at(0).handle.close).not.toHaveBeenCalled();
+    await at(1).finish();
+    expect(at(0).handle.close).toHaveBeenCalledOnce();
+    expect(view).toMatchObject({ source: webcam('b'), opening: null });
+    expect(onPicture).toHaveBeenLastCalledWith(at(1).handle.picture);
   });
 
   it('keeps only the last choice when switching quickly', async () => {
-    const { manager, opened, onChange } = setup();
-    manager.update(webcam('a'));
-    manager.update(webcam('b'));
-    opened[1]?.finish();
-    opened[0]?.finish();
-    await flush();
-    expect(opened[0]?.track.stop).toHaveBeenCalledOnce();
-    expect(opened[1]?.track.stop).not.toHaveBeenCalled();
-    expect(onChange).toHaveBeenLastCalledWith({ status: 'live', track: opened[1]?.track });
+    manager.select(webcam('a'));
+    manager.select(webcam('b'));
+    expect(at(0).signal.aborted).toBe(true);
+    await at(1).finish();
+    await at(0).finish();
+    expect(at(0).handle.close).toHaveBeenCalledOnce();
+    expect(at(1).handle.close).not.toHaveBeenCalled();
+    expect(view.source).toEqual(webcam('b'));
   });
 
-  it('turns the webcam off when nobody needs it, even while opening', async () => {
-    const { manager, opened, onChange } = setup();
-    manager.update(webcam('a'));
-    opened[0]?.finish();
-    await flush();
-    manager.update(null);
-    expect(opened[0]?.track.stop).toHaveBeenCalledOnce();
-    manager.update(webcam('a'));
-    manager.update(null);
-    opened[1]?.finish();
-    await flush();
-    expect(opened[1]?.track.stop).toHaveBeenCalledOnce();
-    expect(onChange).toHaveBeenLastCalledWith({ status: 'idle' });
+  it('returns to the previous source when the picker is cancelled', async () => {
+    manager.select(webcam('a'));
+    await at(0).finish();
+    manager.select(SCREEN);
+    await at(1).fail(new StudioError('cancelled'));
+    expect(view).toMatchObject({ source: webcam('a'), opening: null, error: null });
+    expect(at(0).handle.close).not.toHaveBeenCalled();
   });
 
-  it('reports failures and an unplugged webcam, and can retry', async () => {
-    const { manager, opened, onChange } = setup();
-    manager.update(webcam('a'));
-    opened[0]?.fail(new StudioError('device-busy'));
-    await flush();
-    expect(onChange).toHaveBeenLastCalledWith({ status: 'error', code: 'device-busy' });
-    manager.update(webcam('a'));
+  it('turns the webcam off while unseen and back on afterwards', async () => {
+    manager.select(webcam('a'));
+    await at(0).finish();
+    manager.setDemand({ visible: false, held: true });
+    expect(at(0).handle.close).toHaveBeenCalledOnce();
+    expect(view.source).toEqual(webcam('a'));
+    manager.setDemand(ON);
+    expect(at(1).request).toEqual(webcam('a'));
+  });
+
+  it('turns the webcam off when it was still opening', async () => {
+    manager.select(webcam('a'));
+    manager.setDemand({ visible: false, held: true });
+    await at(0).finish();
+    expect(at(0).handle.close).toHaveBeenCalledOnce();
+    expect(view.handle).toBeNull();
+  });
+
+  it('remembers a webcam chosen while unseen without opening it', () => {
+    manager.setDemand({ visible: false, held: false });
+    manager.select(webcam('a'));
+    expect(opened).toHaveLength(0);
+    manager.setDemand(ON);
+    expect(at(0).request).toEqual(webcam('a'));
+  });
+
+  it('keeps a capture while hidden, and forgets it once nothing holds it', async () => {
+    manager.select(SCREEN);
+    await at(0).finish();
+    manager.setDemand({ visible: false, held: true });
+    expect(at(0).handle.close).not.toHaveBeenCalled();
+    manager.setDemand({ visible: false, held: false });
+    expect(at(0).handle.close).toHaveBeenCalledOnce();
+    expect(view.source).toBeNull();
+    manager.setDemand(ON);
     expect(opened).toHaveLength(1);
-    manager.retry(webcam('a'));
-    opened[1]?.finish();
-    await flush();
-    opened[1]?.track.dispatchEvent(new Event('ended'));
-    expect(onChange).toHaveBeenLastCalledWith({ status: 'error', code: 'source-ended' });
   });
-});
 
-describe('coverRect', () => {
-  it('fills the output and crops the excess evenly', () => {
-    expect(coverRect(640, 480, 1280, 720)).toEqual({ x: 0, y: -120, width: 1280, height: 960 });
-    expect(coverRect(1920, 1080, 1280, 720)).toEqual({ x: 0, y: 0, width: 1280, height: 720 });
+  it('reports failures without retrying on its own', async () => {
+    manager.select(webcam('a'));
+    await at(0).fail(new StudioError('device-busy'));
+    expect(view).toMatchObject({ source: webcam('a'), error: 'device-busy', handle: null });
+    manager.setDemand(ON);
+    expect(opened).toHaveLength(1);
+    manager.retry();
+    await at(1).finish();
+    expect(view.error).toBeNull();
+    at(1).track.dispatchEvent(new Event('ended'));
+    expect(view.error).toBe('source-ended');
+    expect(at(1).handle.close).toHaveBeenCalledOnce();
   });
 });

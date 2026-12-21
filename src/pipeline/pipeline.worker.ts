@@ -1,8 +1,16 @@
+import { createTracker } from '../tracking/active';
+import { TrackingStage } from '../tracking/stage';
 import { nextTick } from './clock';
-import { coverRect } from './geometry';
-import { drawCard, drawTestPattern } from './scenes';
+import { drawSource } from './compositor';
+import { drawCard } from './scenes';
 import { FrameSink } from './sink';
-import type { Picture, PipelineMessage, PipelineReport, PipelineState } from './worker-protocol';
+import type {
+  Picture,
+  PipelineMessage,
+  PipelineReport,
+  PipelineState,
+  StillPicture,
+} from './worker-protocol';
 
 /** The standby picture never changes, so a few frames per second keep the stream alive. */
 const STANDBY_FPS = 5;
@@ -15,33 +23,32 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 const canvas = new OffscreenCanvas(1, 1);
 const ctx = canvas.getContext('2d', { alpha: false }) as OffscreenCanvasRenderingContext2D;
 
+const adapter = createTracker();
+const tracking =
+  adapter && new TrackingStage(adapter, (error) => console.error('Tracking failed', error));
+
 let startMs = 0;
 let index = 0;
 let skipped = 0;
-let window = { sinceMs: 0, frames: 0, busyMs: 0 };
+let window = { sinceMs: 0, frames: 0, busyMs: 0, dropped: 0 };
 
-const capture = (nowMs: number) => new VideoFrame(canvas, { timestamp: Math.round(nowMs * 1000) });
-
-let picture: Exclude<Picture, { kind: 'frames' }> | { kind: 'frames' } = {
+/** Newest frame of a moving source, or the picture that takes its place. */
+let latest: VideoFrame | undefined;
+let still: StillPicture | { kind: 'card'; text: string } = {
   kind: 'card',
   text: 'Escolha uma fonte',
 };
-let latest: VideoFrame | undefined;
 let reader: ReadableStreamDefaultReader<VideoFrame> | undefined;
 
-function drawPicture(): void {
-  if (picture.kind === 'pattern') drawTestPattern(ctx, index, new Date());
-  else if (picture.kind === 'card') drawCard(ctx, picture.text);
-  else if (latest) {
-    const { width, height } = canvas;
-    const rect = coverRect(latest.displayWidth, latest.displayHeight, width, height);
-    ctx.drawImage(latest, rect.x, rect.y, rect.width, rect.height);
-  }
-}
+const capture = (nowMs: number) => new VideoFrame(canvas, { timestamp: Math.round(nowMs * 1000) });
 
 function keep(frame: VideoFrame | undefined): void {
   latest?.close();
   latest = frame;
+}
+
+function forgetStill(): void {
+  if (still.kind === 'image') still.bitmap.close();
 }
 
 async function show(next: Picture): Promise<void> {
@@ -49,7 +56,8 @@ async function show(next: Picture): Promise<void> {
   reader = undefined;
   if (next.kind !== 'frames') {
     keep(undefined);
-    picture = next;
+    forgetStill();
+    still = next;
     return;
   }
   const current = next.frames.getReader();
@@ -59,17 +67,25 @@ async function show(next: Picture): Promise<void> {
     if (done) return;
     if (reader !== current) return value.close();
     keep(value);
-    picture = { kind: 'frames' };
   }
 }
 
+function emitSource(nowMs: number): void {
+  const frame = capture(nowMs);
+  if (state.programActive && state.running) program.offer(frame.clone());
+  preview.offer(frame);
+}
+
 function render(nowMs: number): void {
-  const programShowsSource = state.programActive && state.running;
-  if (state.previewActive || programShowsSource) {
-    drawPicture();
-    const frame = capture(nowMs);
-    if (programShowsSource) program.offer(frame.clone());
-    preview.offer(frame);
+  if (state.previewActive || (state.programActive && state.running)) {
+    if (!latest && still.kind === 'card') {
+      drawCard(ctx, still.text);
+      emitSource(nowMs);
+    } else {
+      drawSource(ctx, latest ?? (still as StillPicture), state.look, index);
+      if (tracking) tracking.run(ctx, capture(nowMs), () => emitSource(nowMs));
+      else emitSource(nowMs);
+    }
   }
   const standbyEvery = Math.round(state.output.frameRate / STANDBY_FPS);
   if (state.programActive && !state.running && index % standbyEvery === 0) {
@@ -78,15 +94,18 @@ function render(nowMs: number): void {
   }
 }
 
+const totalDropped = () => skipped + preview.dropped + program.dropped + (tracking?.dropped ?? 0);
+
 function report(nowMs: number): void {
   const elapsed = nowMs - window.sinceMs;
   if (elapsed < 1000) return;
+  const dropped = totalDropped();
   postMessage({
     frameRate: Math.round((window.frames * 10_000) / elapsed) / 10,
     processingMs: Math.round((window.busyMs / Math.max(1, window.frames)) * 10) / 10,
-    dropped: skipped + preview.dropped + program.dropped,
+    dropped: dropped - window.dropped,
   } satisfies PipelineReport);
-  window = { sinceMs: nowMs, frames: 0, busyMs: 0 };
+  window = { sinceMs: nowMs, frames: 0, busyMs: 0, dropped };
 }
 
 function tick(): void {
@@ -103,17 +122,22 @@ function tick(): void {
 }
 
 function apply(next: PipelineState): void {
+  const { width, height, frameRate } = next.output;
+  const rateChanged = state?.output.frameRate !== frameRate;
   state = next;
-  canvas.width = state.output.width;
-  canvas.height = state.output.height;
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
   preview.active = state.previewActive;
   program.active = state.programActive;
+  const needed = state.previewActive || state.programActive;
+  // Moving a slider must not disturb a clock that is already right.
+  if (needed && timer !== undefined && !rateChanged) return;
   clearTimeout(timer);
   timer = undefined;
-  if (!state.previewActive && !state.programActive) return;
+  if (!needed) return;
   startMs = performance.now();
   index = 0;
-  window = { sinceMs: startMs, frames: 0, busyMs: 0 };
+  window = { sinceMs: startMs, frames: 0, busyMs: 0, dropped: totalDropped() };
   tick();
 }
 

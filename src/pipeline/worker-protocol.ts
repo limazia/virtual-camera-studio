@@ -1,16 +1,23 @@
 import type { PipelineStats } from '../messaging/studio-protocol';
 import type { OutputSettings } from '../shared/constants';
+import type { Look } from '../shared/settings';
+import type { TextSource } from '../shared/source';
 
 export interface PipelineState {
   output: OutputSettings;
+  look: Look;
   running: boolean;
   previewActive: boolean;
   programActive: boolean;
 }
 
+/** Pictures that need no stream. They are drawn with the user's adjustments. */
+export type StillPicture =
+  { kind: 'pattern' } | TextSource | { kind: 'image'; bitmap: ImageBitmap };
+
 /** What the source output shows. Frames keep the last picture until the first new one arrives. */
 export type Picture =
-  | { kind: 'pattern' }
+  | StillPicture
   | { kind: 'card'; text: string }
   | { kind: 'frames'; frames: ReadableStream<VideoFrame> };
 

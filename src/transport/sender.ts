@@ -4,6 +4,8 @@ import { negotiateOutput } from '../virtual-camera/negotiate';
 import { candidateRoutes, fromCandidate, withoutCandidates } from './candidate';
 
 const MAX_BITRATE = 12_000_000;
+const RESTARTS = 3;
+const RESTART_WAIT_MS = 4000;
 
 /** Engine end of the local WebRTC link. No ICE servers: only this computer is reachable. */
 export class CameraSender {
@@ -12,12 +14,15 @@ export class CameraSender {
   private queue = Promise.resolve();
   private readonly track: MediaStreamTrack;
   private closed = false;
+  private connected = false;
+  private restartsLeft = RESTARTS;
+  private restartTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
     source: MediaStreamTrack,
     private output: OutputSettings,
     private size: RequestedSize,
-    emit: (event: ConsumerEvent) => void,
+    private readonly emit: (event: ConsumerEvent) => void,
     private readonly onFailure: () => void,
   ) {
     // A clone gives each consumer its own track id, as reopening a real camera does.
@@ -27,12 +32,24 @@ export class CameraSender {
       if (candidate) emit({ type: 'candidate', candidate: fromCandidate(candidate) });
     };
     this.peer.onconnectionstatechange = () => {
-      if (this.peer.connectionState === 'failed') onFailure();
+      const { connectionState } = this.peer;
+      if (connectionState === 'connected') {
+        this.connected = true;
+        this.restartsLeft = RESTARTS;
+        clearTimeout(this.restartTimer);
+        this.restartTimer = undefined;
+      }
+      if (connectionState !== 'failed') return;
+      if (!this.connected) onFailure();
+      else if (this.restartTimer === undefined) this.restart();
     };
-    this.enqueue(async () => {
-      await this.peer.setLocalDescription();
-      emit({ type: 'offer', sdp: this.peer.localDescription?.sdp ?? '', output: this.output });
-    });
+    this.offer();
+  }
+
+  setOutput(output: OutputSettings): void {
+    this.output = output;
+    this.emit({ type: 'output', output });
+    this.enqueue(() => this.applyParameters());
   }
 
   handle(request: ConsumerRequest): void {
@@ -60,8 +77,32 @@ export class CameraSender {
 
   close(): void {
     this.closed = true;
+    clearTimeout(this.restartTimer);
     this.peer.close();
     this.track.stop();
+  }
+
+  private offer(): void {
+    this.enqueue(async () => {
+      await this.peer.setLocalDescription();
+      this.emit({
+        type: 'offer',
+        sdp: this.peer.localDescription?.sdp ?? '',
+        output: this.output,
+      });
+    });
+  }
+
+  /** Finds a new route after sleep or a network change, so the page keeps its track. */
+  private restart(): void {
+    if (this.restartsLeft === 0) {
+      this.onFailure();
+      return;
+    }
+    this.restartsLeft--;
+    this.peer.restartIce();
+    this.offer();
+    this.restartTimer = setTimeout(() => this.restart(), RESTART_WAIT_MS);
   }
 
   private async applyParameters(): Promise<void> {

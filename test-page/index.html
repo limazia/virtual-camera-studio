@@ -11,13 +11,28 @@
     <button id="open" type="button">Abrir</button>
     <button id="close" type="button">Fechar</button>
     <p id="info" role="status">Nenhuma câmera aberta.</p>
+    <p id="delay">Atraso: sem câmera aberta.</p>
     <video autoplay muted playsinline width="640"></video>
     <script nonce="test-page">
       const $ = (selector) => document.querySelector(selector);
       const video = $('video');
       let frames = 0;
+      let delays = [];
+      const code = new OffscreenCanvas(16, 1).getContext('2d');
+      code.imageSmoothingEnabled = false;
+      // Reads the time code that the "Padrão de teste" source draws along the top edge.
+      const readDelay = () => {
+        const { videoWidth: width, videoHeight: height } = video;
+        let time = 0;
+        // One read per frame: more would slow down the very thing being measured.
+        code.drawImage(video, 0, height * 0.02, width, 1, 0, 0, 16, 1);
+        const { data } = code.getImageData(0, 0, 16, 1);
+        for (let bit = 0; bit < 16; bit++) if (data[bit * 4] > 127) time += 2 ** bit;
+        return (Date.now() - time) & 0xffff;
+      };
       const count = () => {
         frames++;
+        delays.push(readDelay());
         video.requestVideoFrameCallback(count);
       };
       video.requestVideoFrameCallback(count);
@@ -27,7 +42,13 @@
           $('#info').textContent =
             `${track.label}: ${video.videoWidth} × ${video.videoHeight}, ${frames} FPS, ${track.readyState}`;
         }
+        const sorted = delays.sort((a, b) => a - b);
+        const middle = sorted[Math.floor(sorted.length / 2)];
+        $('#delay').textContent =
+          middle < 5000 ? `Atraso: ${middle} ms` : 'Atraso: use a fonte Padrão de teste para medir.';
+        window.sample = { frames, delays: sorted };
         frames = 0;
+        delays = [];
       }, 1000);
       const list = async () => {
         const devices = await navigator.mediaDevices.enumerateDevices();

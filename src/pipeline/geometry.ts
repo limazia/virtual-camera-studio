@@ -1,18 +1,17 @@
-export interface Rect {
-  x: number;
-  y: number;
+import type { Look } from '../shared/settings';
+
+interface Size {
   width: number;
   height: number;
 }
 
-/** Fills the output without distortion, cropping whatever does not fit. */
-export function coverRect(
-  width: number,
-  height: number,
-  outWidth: number,
-  outHeight: number,
-): Rect {
-  const scale = Math.max(outWidth / width, outHeight / height);
-  const drawn = { width: width * scale, height: height * scale };
-  return { x: (outWidth - drawn.width) / 2, y: (outHeight - drawn.height) / 2, ...drawn };
+/** The output as seen by the source, before it is rotated into place. */
+export const rotatedBox = ({ width, height }: Size, rotation: Look['rotation']): Size =>
+  rotation % 180 === 0 ? { width, height } : { width: height, height: width };
+
+/** Cover fills the box and crops the excess. Contain shows everything and leaves bars. */
+export function fitSize(source: Size, box: Size, fit: Look['fit']): Size {
+  const pick = fit === 'cover' ? Math.max : Math.min;
+  const scale = pick(box.width / source.width, box.height / source.height);
+  return { width: source.width * scale, height: source.height * scale };
 }

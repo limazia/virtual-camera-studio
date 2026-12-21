@@ -12,6 +12,8 @@ export const LABEL = 'Virtual Camera Studio (extension)';
 const EXTENSION = path.resolve('dist/chrome-mv3-e2e');
 
 interface Fixtures {
+  /** Extra browser switches. */
+  switches: string[];
   context: BrowserContext;
   worker: Worker;
   openStudio: () => Promise<Page>;
@@ -19,8 +21,8 @@ interface Fixtures {
 }
 
 export const test = base.extend<Fixtures>({
-  // biome-ignore lint/correctness/noEmptyPattern: Playwright requires a destructured argument.
-  context: async ({}, use) => {
+  switches: [[], { option: true }],
+  context: async ({ switches }, use) => {
     const context = await chromium.launchPersistentContext('', {
       channel: 'chromium',
       // Lets the suite run on another Chromium build, such as the version users have.
@@ -29,6 +31,7 @@ export const test = base.extend<Fixtures>({
         `--disable-extensions-except=${EXTENSION}`,
         `--load-extension=${EXTENSION}`,
         '--use-fake-device-for-media-stream',
+        ...switches,
       ],
       // Keep Chrome's real background throttling.
       ignoreDefaultArgs: [
@@ -54,8 +57,7 @@ export const test = base.extend<Fixtures>({
     await use(async () => {
       const page = await context.newPage();
       await page.goto(`chrome-extension://${new URL(worker.url()).host}/studio.html`);
-      await page.locator('#source').selectOption('pattern');
-      await base.expect(page.locator('#toggle')).toBeEnabled();
+      await chooseSource(page, 'pattern');
       return page;
     });
   },
@@ -95,35 +97,75 @@ export const picture = (page: Page) =>
     return Math.max(r, g, b) < 60 ? 'standby' : `other ${r},${g},${b}`;
   });
 
-/** Playwright does not track offscreen documents, so the engine is inspected from its own page. */
+/** Playwright does not track offscreen documents, so the engine is reached through the browser. */
 export async function engineTarget(context: BrowserContext) {
   const browser = context.browser();
   if (!browser) throw new Error('No browser');
   const cdp = await browser.newBrowserCDPSession();
   const { targetInfos } = await cdp.send('Target.getTargets');
-  const target = targetInfos.find(({ url }) => url.endsWith('/offscreen.html'));
+  const target = targetInfos.find(({ url }) => url.includes('/offscreen.html'));
   if (!target) throw new Error('The engine is not running');
   const { sessionId } = await cdp.send('Target.attachToTarget', {
     targetId: target.targetId,
     flatten: false,
   });
-  const requests = async (): Promise<string[]> => {
-    const reply = new Promise<string>((resolve) => {
-      cdp.on('Target.receivedMessageFromTarget', ({ message }) => resolve(message));
+  // biome-ignore lint/suspicious/noExplicitAny: raw DevTools protocol answers.
+  type Answer = any;
+  const waiting = new Map<number, (result: Answer) => void>();
+  cdp.on('Target.receivedMessageFromTarget', ({ message }) => {
+    const { id, result } = JSON.parse(message);
+    waiting.get(id)?.(result);
+    waiting.delete(id);
+  });
+  let lastId = 0;
+  const send = (method: string, params: object = {}): Promise<Answer> =>
+    new Promise((resolve) => {
+      const id = ++lastId;
+      waiting.set(id, resolve);
+      const message = JSON.stringify({ id, method, params });
+      void cdp.send('Target.sendMessageToTarget', { sessionId, message });
     });
-    await cdp.send('Target.sendMessageToTarget', {
-      sessionId,
-      message: JSON.stringify({
-        id: 1,
-        method: 'Runtime.evaluate',
-        params: {
-          expression:
-            "performance.getEntriesByType('resource').map((e) => e.name).filter((n) => !n.startsWith(location.origin) && !n.startsWith('blob:'))",
-          returnByValue: true,
-        },
-      }),
-    });
-    return JSON.parse(await reply).result.result.value;
+
+  return {
+    /** Addresses outside the extension that the engine has loaded. */
+    async requests(): Promise<string[]> {
+      const { result } = await send('Runtime.evaluate', {
+        expression:
+          "performance.getEntriesByType('resource').map((e) => e.name).filter((n) => !n.startsWith(location.origin) && !n.startsWith('blob:'))",
+        returnByValue: true,
+      });
+      return result.value;
+    },
+    /** What is still alive after garbage collection. */
+    async usage(): Promise<{ heapKb: number; connections: number }> {
+      await send('HeapProfiler.collectGarbage');
+      const prototype = await send('Runtime.evaluate', {
+        expression: 'RTCPeerConnection.prototype',
+      });
+      const { objects } = await send('Runtime.queryObjects', {
+        prototypeObjectId: prototype.result.objectId,
+      });
+      const { result } = await send('Runtime.callFunctionOn', {
+        objectId: objects.objectId,
+        functionDeclaration: 'function () { return this.length; }',
+        returnByValue: true,
+      });
+      await send('Runtime.releaseObject', { objectId: objects.objectId });
+      const { usedSize } = await send('Runtime.getHeapUsage');
+      return { heapKb: Math.round(usedSize / 1024), connections: result.value };
+    },
   };
-  return { requests };
 }
+
+export const sourceButton = (page: Page, kind: string) => page.locator(`[data-source="${kind}"]`);
+
+export async function chooseSource(page: Page, kind: string): Promise<void> {
+  await sourceButton(page, kind).click();
+  await base.expect(sourceButton(page, kind)).toHaveAttribute('aria-pressed', 'true');
+}
+
+export const startCamera = (page: Page) =>
+  page.getByRole('button', { name: 'Iniciar câmera' }).click();
+export const stopCamera = (page: Page) =>
+  page.getByRole('button', { name: 'Parar câmera' }).click();
+export const stage = (page: Page) => page.getByRole('region', { name: 'Preview' });

@@ -1,6 +1,7 @@
 import { browser } from 'wxt/browser';
 import { backgroundRequestSchema, type RevokeSite } from '@/src/messaging/background-client';
 import { SITES, siteOf } from '@/src/shared/sites';
+import { loadSavedState } from '@/src/storage/saved-state';
 
 export default defineBackground(() => {
   let engineReady: Promise<void> | undefined;
@@ -14,8 +15,10 @@ export default defineBackground(() => {
   const ensureEngine = () => {
     engineReady ??= (async () => {
       if (await engineExists()) return;
+      // The engine has no access to storage, so it receives the saved state in its address.
+      const saved = encodeURIComponent(JSON.stringify(await loadSavedState()));
       await browser.offscreen.createDocument({
-        url: 'offscreen.html',
+        url: `offscreen.html#${saved}`,
         reasons: ['WEB_RTC', 'USER_MEDIA', 'DISPLAY_MEDIA'],
         justification: 'Processa a câmera virtual enquanto o estúdio está fechado.',
       });
@@ -85,9 +88,7 @@ export default defineBackground(() => {
     void revokeSites(origins ?? []);
   });
 
-  browser.action.onClicked.addListener(async () => {
-    await browser.tabs.create({ url: browser.runtime.getURL('/studio.html') });
-  });
+  void browser.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
 
   browser.runtime.onMessage.addListener((message, sender, respond) => {
     const request = backgroundRequestSchema.safeParse(message);

@@ -1,41 +1,57 @@
 import type { OutputSettings } from '../shared/constants';
 import type { StudioErrorCode } from '../shared/errors';
+import { type StudioSettings, settingsSchema } from '../shared/settings';
+import { type SourceKind, type SourceSummary, sourceSchema } from '../shared/source';
 import { z } from './zod';
-
-export const sourceSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('webcam'), deviceId: z.string().min(1).max(256) }),
-  z.object({ kind: z.literal('pattern') }),
-]);
-export type Source = z.infer<typeof sourceSchema>;
 
 export const studioCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('start') }),
   z.object({ type: z.literal('stop') }),
-  z.object({ type: z.literal('check-screen-capture') }),
   z.object({ type: z.literal('set-source'), source: sourceSchema }),
+  z.object({ type: z.literal('retry-source') }),
+  z.object({ type: z.literal('set-settings'), settings: settingsSchema }),
+  z.object({
+    type: z.literal('playback'),
+    action: z.enum(['play', 'pause', 'restart', 'loop-on', 'loop-off']),
+  }),
 ]);
 export type StudioCommand = z.infer<typeof studioCommandSchema>;
+export type PlaybackAction = Extract<StudioCommand, { type: 'playback' }>['action'];
 
 export interface PipelineStats {
   frameRate: number;
   processingMs: number;
+  /** Frames lost since the previous report, about one second ago. */
   dropped: number;
+}
+
+export interface Playback {
+  playing: boolean;
+  loop: boolean;
 }
 
 export interface EngineState {
   running: boolean;
-  source: Source | null;
+  source: SourceSummary | null;
+  /** A new source is being opened. The previous one stays on screen until it is ready. */
+  opening: SourceKind | null;
   sourceError: StudioErrorCode | null;
   /** Pages holding a stream from the virtual camera, previews excluded. */
   siteConsumers: number;
   /** A site's connection failed and it has to select the camera again. */
   siteLost: boolean;
+  settings: StudioSettings;
   output: OutputSettings;
+  playback: Playback | null;
   stats: PipelineStats;
 }
 
-export type StudioEvent =
-  | { type: 'state'; state: EngineState }
-  | { type: 'screen-capture-result'; ok: boolean; detail: string };
+export interface StudioEvent {
+  type: 'state';
+  state: EngineState;
+}
 
 export const STUDIO_PORT = 'studio';
+
+/** Ports carry JSON only. Files reach the engine through this extension-only channel. */
+export const FILE_CHANNEL = 'studio-files';

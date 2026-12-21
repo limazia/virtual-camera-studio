@@ -4,26 +4,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Virtual Camera Studio</title>
-    <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
-    <main>
-      <h1>Virtual Camera Studio</h1>
-      <p>Versão de validação. A interface final ainda não foi feita.</p>
-      <video id="preview" autoplay muted playsinline aria-label="Preview da câmera"></video>
-      <p id="status" role="status">Conectando ao motor…</p>
-      <div class="source">
-        <label for="source">Fonte</label>
-        <select id="source"></select>
-        <button id="allow" type="button" hidden>Usar minha webcam</button>
-      </div>
-      <div class="actions">
-        <button id="access" type="button">Ativar no Meet</button>
-        <button id="toggle" type="button" disabled>Iniciar câmera</button>
-        <button id="screen" type="button" disabled>Testar seletor de tela</button>
-      </div>
-      <p id="notice" role="status"></p>
-    </main>
-    <script type="module" src="./main.ts"></script>
+    <div id="root"></div>
+    <script type="module" src="./main.tsx"></script>
   </body>
 </html>
