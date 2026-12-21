@@ -1,7 +1,7 @@
 import type { ConsumerEvent, ConsumerRequest, RequestedSize } from '../messaging/consumer-protocol';
 import type { OutputSettings } from '../shared/constants';
 import { negotiateOutput } from '../virtual-camera/negotiate';
-import { candidateRoutes, fromCandidate } from './candidate';
+import { candidateRoutes, fromCandidate, withoutCandidates } from './candidate';
 
 const MAX_BITRATE = 12_000_000;
 
@@ -10,16 +10,19 @@ export class CameraSender {
   private readonly peer = new RTCPeerConnection();
   private readonly sender: RTCRtpSender;
   private queue = Promise.resolve();
+  private readonly track: MediaStreamTrack;
   private closed = false;
 
   constructor(
-    track: MediaStreamTrack,
+    source: MediaStreamTrack,
     private output: OutputSettings,
     private size: RequestedSize,
     emit: (event: ConsumerEvent) => void,
     private readonly onFailure: () => void,
   ) {
-    this.sender = this.peer.addTrack(track, new MediaStream([track]));
+    // A clone gives each consumer its own track id, as reopening a real camera does.
+    this.track = source.clone();
+    this.sender = this.peer.addTrack(this.track, new MediaStream([this.track]));
     this.peer.onicecandidate = ({ candidate }) => {
       if (candidate) emit({ type: 'candidate', candidate: fromCandidate(candidate) });
     };
@@ -35,7 +38,10 @@ export class CameraSender {
   handle(request: ConsumerRequest): void {
     if (request.type === 'answer') {
       this.enqueue(async () => {
-        await this.peer.setRemoteDescription({ type: 'answer', sdp: request.sdp });
+        await this.peer.setRemoteDescription({
+          type: 'answer',
+          sdp: withoutCandidates(request.sdp),
+        });
         await this.applyParameters();
       });
     }
@@ -55,6 +61,7 @@ export class CameraSender {
   close(): void {
     this.closed = true;
     this.peer.close();
+    this.track.stop();
   }
 
   private async applyParameters(): Promise<void> {

@@ -1,6 +1,6 @@
 import { browser } from 'wxt/browser';
-import { backgroundRequestSchema } from '@/src/messaging/background-client';
-import { isAllowedOrigin, SITES } from '@/src/shared/sites';
+import { backgroundRequestSchema, type RevokeSite } from '@/src/messaging/background-client';
+import { SITES, siteOf } from '@/src/shared/sites';
 
 export default defineBackground(() => {
   let engineReady: Promise<void> | undefined;
@@ -25,35 +25,65 @@ export default defineBackground(() => {
     return engineReady;
   };
 
-  let syncing = Promise.resolve();
-  const syncSites = () => {
-    syncing = syncing.then(async () => {
-      const registered = new Set(
-        (await browser.scripting.getRegisteredContentScripts()).map((script) => script.id),
-      );
-      for (const site of SITES) {
-        const allowed = await browser.permissions.contains({ origins: [site.match] });
-        const ids = [`${site.id}-bridge`, `${site.id}-camera`];
-        const present = ids.filter((id) => registered.has(id));
-        if (!allowed && present.length > 0) {
-          await browser.scripting.unregisterContentScripts({ ids: present });
-        }
-        if (allowed && present.length === 0) {
-          const shared = { matches: [site.match], runAt: 'document_start' as const };
-          await browser.scripting.registerContentScripts([
-            { ...shared, id: `${site.id}-bridge`, js: ['page-bridge.js'], world: 'ISOLATED' },
-            { ...shared, id: `${site.id}-camera`, js: ['page-camera.js'], world: 'MAIN' },
-          ]);
-        }
+  /** Site access is read each time, because the user can withdraw it while a page is open. */
+  const ensureEngineFor = async (own: boolean, origin: string | undefined) => {
+    const site = siteOf(origin);
+    const allowed =
+      own || (site && (await browser.permissions.contains({ origins: [site.match] })));
+    if (!allowed) return false;
+    await ensureEngine();
+    return true;
+  };
+
+  const registerSites = async () => {
+    const registered = new Set(
+      (await browser.scripting.getRegisteredContentScripts()).map((script) => script.id),
+    );
+    for (const site of SITES) {
+      const allowed = await browser.permissions.contains({ origins: [site.match] });
+      const shared = { matches: [site.match], runAt: 'document_start' as const };
+      const scripts = [
+        { ...shared, id: `${site.id}-bridge`, js: ['page-bridge.js'], world: 'ISOLATED' as const },
+        { ...shared, id: `${site.id}-camera`, js: ['page-camera.js'], world: 'MAIN' as const },
+      ];
+      const missing = scripts.filter(({ id }) => !registered.has(id));
+      const present = scripts.filter(({ id }) => registered.has(id));
+      if (allowed && missing.length > 0) {
+        await browser.scripting.registerContentScripts(missing);
       }
+      if (!allowed && present.length > 0) {
+        await browser.scripting.unregisterContentScripts({ ids: present.map(({ id }) => id) });
+      }
+    }
+    return true;
+  };
+
+  let syncing: Promise<boolean> = Promise.resolve(true);
+  /** Runs one at a time. A failed run reports false and does not block the next one. */
+  const syncSites = () => {
+    syncing = syncing.then(registerSites).catch((error: unknown) => {
+      console.error('Could not register site scripts', error);
+      return false;
     });
     return syncing;
+  };
+
+  const revokeSites = async (matches: string[]) => {
+    if (!(await engineExists())) return;
+    for (const match of matches) {
+      await browser.runtime
+        .sendMessage({ target: 'engine', type: 'revoke-site', match } satisfies RevokeSite)
+        .catch(() => {});
+    }
   };
 
   browser.runtime.onInstalled.addListener(syncSites);
   browser.runtime.onStartup.addListener(syncSites);
   browser.permissions.onAdded.addListener(syncSites);
-  browser.permissions.onRemoved.addListener(syncSites);
+  browser.permissions.onRemoved.addListener(({ origins }) => {
+    void syncSites();
+    void revokeSites(origins ?? []);
+  });
 
   browser.action.onClicked.addListener(async () => {
     await browser.tabs.create({ url: browser.runtime.getURL('/studio.html') });
@@ -67,11 +97,12 @@ export default defineBackground(() => {
       void browser.offscreen.closeDocument().catch(() => {});
       return false;
     }
-    if (request.data.type === 'ensure-engine' && (own || isAllowedOrigin(sender.origin))) {
-      ensureEngine().then(
-        () => respond(true),
-        () => respond(false),
-      );
+    if (request.data.type === 'sync-sites' && own) {
+      syncSites().then(respond);
+      return true;
+    }
+    if (request.data.type === 'ensure-engine') {
+      ensureEngineFor(own, sender.origin).then(respond, () => respond(false));
       return true;
     }
     return false;

@@ -9,7 +9,7 @@ import {
 
 export const PAGE_URL = 'http://localhost:4599';
 export const LABEL = 'Virtual Camera Studio (extension)';
-const EXTENSION = path.resolve('.output/chrome-mv3-e2e');
+const EXTENSION = path.resolve('dist/chrome-mv3-e2e');
 
 interface Fixtures {
   context: BrowserContext;
@@ -23,6 +23,8 @@ export const test = base.extend<Fixtures>({
   context: async ({}, use) => {
     const context = await chromium.launchPersistentContext('', {
       channel: 'chromium',
+      // Lets the suite run on another Chromium build, such as the version users have.
+      ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
       args: [
         `--disable-extensions-except=${EXTENSION}`,
         `--load-extension=${EXTENSION}`,
@@ -91,3 +93,36 @@ export const picture = (page: Page) =>
     if (g > 130 && r < 110 && b < 130) return 'pattern';
     return Math.max(r, g, b) < 60 ? 'standby' : `other ${r},${g},${b}`;
   });
+
+/** Playwright does not track offscreen documents, so the engine is inspected from its own page. */
+export async function engineTarget(context: BrowserContext) {
+  const browser = context.browser();
+  if (!browser) throw new Error('No browser');
+  const cdp = await browser.newBrowserCDPSession();
+  const { targetInfos } = await cdp.send('Target.getTargets');
+  const target = targetInfos.find(({ url }) => url.endsWith('/offscreen.html'));
+  if (!target) throw new Error('The engine is not running');
+  const { sessionId } = await cdp.send('Target.attachToTarget', {
+    targetId: target.targetId,
+    flatten: false,
+  });
+  const requests = async (): Promise<string[]> => {
+    const reply = new Promise<string>((resolve) => {
+      cdp.on('Target.receivedMessageFromTarget', ({ message }) => resolve(message));
+    });
+    await cdp.send('Target.sendMessageToTarget', {
+      sessionId,
+      message: JSON.stringify({
+        id: 1,
+        method: 'Runtime.evaluate',
+        params: {
+          expression:
+            "performance.getEntriesByType('resource').map((e) => e.name).filter((n) => !n.startsWith(location.origin) && !n.startsWith('blob:'))",
+          returnByValue: true,
+        },
+      }),
+    });
+    return JSON.parse(await reply).result.result.value;
+  };
+  return { requests };
+}

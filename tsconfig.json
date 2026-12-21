@@ -6,5 +6,5 @@
     "exactOptionalPropertyTypes": true,
     "noImplicitOverride": true
   },
-  "exclude": ["tests", "playwright.config.ts", ".output", "node_modules"]
+  "exclude": ["tests", "playwright.config.ts", "dist", "node_modules"]
 }

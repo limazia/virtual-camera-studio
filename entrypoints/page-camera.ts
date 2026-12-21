@@ -1,8 +1,10 @@
 import type { ConsumerChannel } from '@/src/messaging/consumer-protocol';
 import { PAGE_LINK, type PageLinkMessage } from '@/src/messaging/page-link';
+import { DEFAULT_OUTPUT } from '@/src/shared/constants';
+import { StudioError } from '@/src/shared/errors';
 import { receiveCamera } from '@/src/transport/receiver';
 import { installVirtualCamera } from '@/src/virtual-camera/install';
-import type { DeviceIdentity } from '@/src/virtual-camera/track';
+import { type DeviceIdentity, describeRange } from '@/src/virtual-camera/track';
 
 const DESCRIBE_TIMEOUT_MS = 1000;
 
@@ -49,7 +51,13 @@ export default defineUnlistedScript(() => {
     target: MediaDevices.prototype,
     bridge: {
       describe,
-      open: (size) => receiveCamera(openChannel(), size, NativePeerConnection),
+      open: (size) => {
+        const attempt = () => receiveCamera(openChannel(), size, NativePeerConnection);
+        return attempt().catch((error: unknown) => {
+          if (error instanceof StudioError && error.code === 'connection-failed') return attempt();
+          throw error;
+        });
+      },
     },
     queryCameraPermission: async () =>
       (await navigator.permissions.query({ name: 'camera' as PermissionName })).state,
@@ -60,7 +68,13 @@ export default defineUnlistedScript(() => {
         Object.defineProperty(device, name, { value, enumerable: true });
       }
       Object.defineProperty(device, 'toJSON', { value: () => values });
-      Object.defineProperty(device, 'getCapabilities', { value: () => ({ ...info }) });
+      Object.defineProperty(device, 'getCapabilities', {
+        value: () => ({
+          deviceId: info.deviceId,
+          groupId: info.groupId,
+          ...describeRange(DEFAULT_OUTPUT),
+        }),
+      });
       return device;
     },
     createStream: (tracks) => new MediaStream(tracks),

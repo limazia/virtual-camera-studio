@@ -1,9 +1,8 @@
 import type { ConsumerChannel, RequestedSize } from '../messaging/consumer-protocol';
 import { DEFAULT_OUTPUT, type OutputSettings } from '../shared/constants';
 import { StudioError } from '../shared/errors';
-import { negotiateOutput } from '../virtual-camera/negotiate';
 import type { CameraSession } from '../virtual-camera/track';
-import { candidateRoutes, fromCandidate } from './candidate';
+import { candidateRoutes, fromCandidate, withoutCandidates } from './candidate';
 
 const CONNECT_TIMEOUT_MS = 8000;
 
@@ -16,7 +15,6 @@ export function receiveCamera(
   return new Promise((resolve, reject) => {
     const peer = new PeerConnection();
     let output: OutputSettings = DEFAULT_OUTPUT;
-    let size = requested;
     let settled = false;
 
     const release = () => {
@@ -47,14 +45,8 @@ export function receiveCamera(
         clearTimeout(timeout);
         resolve({
           track,
-          settings: () => {
-            const { scaleDownBy: _, ...settings } = negotiateOutput(output, size);
-            return settings;
-          },
-          resize: (next) => {
-            size = next;
-            channel.send({ type: 'resize', size });
-          },
+          output: () => output,
+          resize: (size) => channel.send({ type: 'resize', size }),
           release,
         });
       };
@@ -74,13 +66,13 @@ export function receiveCamera(
           }
           if (event.type === 'offer') {
             output = event.output;
-            await peer.setRemoteDescription({ type: 'offer', sdp: event.sdp });
+            await peer.setRemoteDescription({ type: 'offer', sdp: withoutCandidates(event.sdp) });
             await peer.setLocalDescription();
             channel.send({ type: 'answer', sdp: peer.localDescription?.sdp ?? '' });
           }
         })
         .catch((cause) => fail(new StudioError('connection-failed', { cause })));
     });
-    channel.send({ type: 'open', size });
+    channel.send({ type: 'open', size: requested });
   });
 }

@@ -3,6 +3,7 @@ export type StudioErrorCode =
   | 'too-many-consumers'
   | 'connection-failed'
   | 'permission-denied'
+  | 'invalid-request'
   | 'capture-failed';
 
 export class StudioError extends Error {

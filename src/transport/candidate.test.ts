@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { candidateRoutes } from './candidate';
+import { candidateRoutes, withoutCandidates } from './candidate';
 
 const parts = (address: string) =>
   `candidate:1 1 udp 2113937151 ${address} 58528 typ host generation 0 ufrag qybu`;
@@ -24,4 +24,38 @@ describe('candidateRoutes', () => {
     const relay = parts('203.0.113.5').replace('typ host', 'typ relay');
     expect(candidateRoutes({ candidate: relay })).toEqual([]);
   });
+
+  it.each([
+    '8.8.8.8',
+    '172.32.0.1',
+    '2001:db8::1',
+    'example.com',
+    '192.168.0.10.evil.com',
+    '224.0.0.1',
+  ])('refuses %s, which cannot be this computer', (address) => {
+    expect(candidateRoutes({ candidate: parts(address) })).toEqual([]);
+  });
+
+  it.each([
+    '10.1.2.3',
+    '172.16.0.1',
+    '100.64.0.2',
+    '169.254.1.1',
+    '127.0.0.1',
+    'fe80::1',
+    'fd00::1',
+  ])('accepts the private address %s', (address) => {
+    expect(candidateRoutes({ candidate: parts(address) })).toHaveLength(1);
+  });
+});
+
+it('removes candidates embedded in a session description', () => {
+  const sdp = [
+    'v=0',
+    'a=candidate:1 1 udp 1 8.8.8.8 9 typ host',
+    'a=remote-candidates:1 8.8.8.8 9',
+    'a=mid:0',
+    '',
+  ];
+  expect(withoutCandidates(sdp.join('\r\n'))).toBe('v=0\r\na=mid:0\r\n');
 });

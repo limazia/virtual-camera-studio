@@ -1,4 +1,13 @@
-import { expect, LABEL, listCameras, openVirtualCamera, PAGE_URL, picture, test } from './fixtures';
+import {
+  engineTarget,
+  expect,
+  LABEL,
+  listCameras,
+  openVirtualCamera,
+  PAGE_URL,
+  picture,
+  test,
+} from './fixtures';
 
 test('is listed next to the physical camera', async ({ openSite }) => {
   const site = await openSite();
@@ -77,7 +86,7 @@ test('honours smaller sizes and keeps clones alive', async ({ openSite }) => {
       video: { deviceId: { exact: deviceId }, width: 640, height: 360 },
     });
     const track = stream.getVideoTracks()[0] as MediaStreamTrack;
-    const clone = track.clone();
+    const clone = stream.clone().getVideoTracks()[0] as MediaStreamTrack;
     track.stop();
     const video = document.querySelector('video') as HTMLVideoElement;
     video.srcObject = new MediaStream([clone]);
@@ -138,16 +147,58 @@ test('leaves nothing connected after quick reopening, and stays offline', async 
   await studio.locator('#toggle').click();
   const site = await openSite();
   await listCameras(site);
-  await site.evaluate(async (label) => {
+  const distinctIds = await site.evaluate(async (label) => {
     const devices = await navigator.mediaDevices.enumerateDevices();
     const deviceId = devices.find((device) => device.label === label)?.deviceId ?? '';
+    const ids = new Set<string>();
     for (let i = 0; i < 10; i++) {
       const stream = await navigator.mediaDevices.getUserMedia({ video: { deviceId } });
+      ids.add(stream.getTracks()[0]?.id ?? '');
       stream.getTracks()[0]?.stop();
     }
+    return ids.size;
   }, LABEL);
+  expect(distinctIds).toBe(10);
   await expect(studio.locator('#status')).toContainText('nenhum site usando');
   await openVirtualCamera(site);
   await expect.poll(() => picture(site)).toBe('pattern');
+  const engine = await engineTarget(context);
+  expect(await engine.requests()).toEqual([]);
   expect(external).toEqual([]);
+});
+
+test('stops feeding a page as soon as site access is withdrawn', async ({ openSite, worker }) => {
+  const site = await openSite();
+  await openVirtualCamera(site);
+  await worker.evaluate(() =>
+    chrome.runtime.sendMessage({
+      target: 'engine',
+      type: 'revoke-site',
+      match: 'http://localhost/*',
+    }),
+  );
+  await expect(site.locator('#info')).toContainText(', 0 FPS, live');
+});
+
+test('refuses a page that bypasses the camera adapter while blocked', async ({
+  context,
+  openSite,
+}) => {
+  const site = await openSite();
+  const cdp = await context.newCDPSession(site);
+  await cdp.send('Browser.setPermission', {
+    origin: PAGE_URL,
+    permission: { name: 'camera' },
+    setting: 'denied',
+  });
+  const answer = await site.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const { port1, port2 } = new MessageChannel();
+        port1.onmessage = ({ data }) => resolve(data);
+        port1.postMessage({ type: 'open', size: {} });
+        window.postMessage({ source: 'virtual-camera-studio', kind: 'consume' }, '*', [port2]);
+      }),
+  );
+  expect(answer).toEqual({ type: 'error', code: 'permission-denied' });
 });

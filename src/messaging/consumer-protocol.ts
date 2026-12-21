@@ -1,8 +1,8 @@
-import type { OutputSettings } from '../shared/constants';
+import { MAX_DIMENSION, type OutputSettings } from '../shared/constants';
 import type { StudioErrorCode } from '../shared/errors';
 import { z } from './zod';
 
-const dimension = z.number().finite().positive().max(16_384).optional();
+const dimension = z.number().finite().positive().max(MAX_DIMENSION).optional();
 const requestedSizeSchema = z.object({
   width: dimension,
   height: dimension,

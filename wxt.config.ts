@@ -3,6 +3,7 @@ import { defineConfig } from 'wxt';
 const MEET = 'https://meet.google.com/*';
 
 export default defineConfig({
+  outDir: 'dist',
   outDirTemplate: '{{browser}}-mv{{manifestVersion}}-{{mode}}',
   manifest: ({ mode }) => ({
     name: 'Virtual Camera Studio',

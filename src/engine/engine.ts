@@ -12,7 +12,7 @@ import {
   studioCommandSchema,
 } from '../messaging/studio-protocol';
 import { DEFAULT_OUTPUT, MAX_CONSUMERS } from '../shared/constants';
-import { isAllowedOrigin } from '../shared/sites';
+import { isAllowedOrigin, SITES } from '../shared/sites';
 import { CameraSender } from '../transport/sender';
 import { Pipeline } from './pipeline';
 import { checkScreenCapture } from './screen-check';
@@ -34,6 +34,7 @@ export class Engine {
   private state: EngineState = {
     running: false,
     siteConsumers: 0,
+    siteLost: false,
     output: DEFAULT_OUTPUT,
     stats: { frameRate: 0, processingMs: 0, dropped: 0 },
   };
@@ -52,6 +53,19 @@ export class Engine {
     else if (port.name === CONSUMER_PORT && (own || isAllowedOrigin(port.sender?.origin))) {
       this.connectConsumer(port, own ? 'preview' : 'site');
     } else port.disconnect();
+  }
+
+  /** Stops feeding pages of a site the user has just deactivated. */
+  revoke(match: string): void {
+    const site = SITES.find((candidate) => candidate.match === match);
+    if (!site) return;
+    for (const [port, consumer] of this.consumers) {
+      if (consumer.kind !== 'site' || !site.accepts(port.sender?.origin ?? '')) continue;
+      this.consumers.delete(port);
+      consumer.sender?.close();
+      port.disconnect();
+    }
+    this.refresh();
   }
 
   private connectStudio(port: Port): void {
@@ -93,6 +107,7 @@ export class Engine {
     };
     const fail = () => {
       emit({ type: 'error', code: 'connection-failed' });
+      if (kind === 'site') this.state = { ...this.state, siteLost: true };
       remove();
       port.disconnect();
     };
@@ -107,6 +122,7 @@ export class Engine {
       else if (!consumer.sender) {
         const track = kind === 'preview' ? this.pipeline.previewTrack : this.pipeline.programTrack;
         consumer.sender = new CameraSender(track, this.state.output, request.data.size, emit, fail);
+        if (kind === 'site') this.state = { ...this.state, siteLost: false };
         this.refresh();
       }
     });

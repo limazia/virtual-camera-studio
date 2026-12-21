@@ -22,5 +22,10 @@ const LOCAL_TEST_PAGE: Site = {
 export const SITES: Site[] =
   import.meta.env.MODE === 'production' ? [MEET] : [MEET, LOCAL_TEST_PAGE];
 
+export const siteOf = (origin: string | undefined): Site | undefined =>
+  origin !== undefined && URL.canParse(origin)
+    ? SITES.find((site) => site.accepts(origin))
+    : undefined;
+
 export const isAllowedOrigin = (origin: string | undefined): boolean =>
-  origin !== undefined && URL.canParse(origin) && SITES.some((site) => site.accepts(origin));
+  siteOf(origin) !== undefined;

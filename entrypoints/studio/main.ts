@@ -1,5 +1,5 @@
 import { browser } from 'wxt/browser';
-import { ensureEngine } from '@/src/messaging/background-client';
+import { ensureEngine, syncSites } from '@/src/messaging/background-client';
 import { openEngineChannel } from '@/src/messaging/engine-channel';
 import {
   type EngineState,
@@ -31,7 +31,9 @@ access.addEventListener('click', async () => {
   const changed = activating
     ? await browser.permissions.request(meet)
     : await browser.permissions.remove(meet);
-  if (changed) {
+  if (changed && !(await syncSites())) {
+    notice.textContent = 'O Chrome não aplicou a mudança. Recarregue a extensão e tente de novo.';
+  } else if (changed) {
     notice.textContent = activating
       ? 'Meet ativado. Recarregue as abas do Meet que já estavam abertas.'
       : 'Meet desativado. Recarregue as abas do Meet. Ele pode voltar a usar sua webcam.';
@@ -39,7 +41,8 @@ access.addEventListener('click', async () => {
   await showAccess();
 });
 
-function describeState({ running, siteConsumers, output, stats }: EngineState): string {
+function describeState(state: EngineState): string {
+  const { running, siteConsumers, siteLost, output, stats } = state;
   const camera = running
     ? siteConsumers > 0
       ? 'No ar'
@@ -47,7 +50,8 @@ function describeState({ running, siteConsumers, output, stats }: EngineState): 
     : siteConsumers > 0
       ? 'Câmera parada. O site vê o quadro "Câmera parada"'
       : 'Câmera parada';
-  return `${camera}. ${output.width} × ${output.height}, ${stats.frameRate} de ${output.frameRate} FPS.`;
+  const lost = siteLost ? 'A conexão com o site caiu. Selecione a câmera de novo no Meet. ' : '';
+  return `${lost}${camera}. ${output.width} × ${output.height}, ${stats.frameRate} de ${output.frameRate} FPS.`;
 }
 
 async function connect(): Promise<void> {

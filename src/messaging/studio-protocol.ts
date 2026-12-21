@@ -18,6 +18,8 @@ export interface EngineState {
   running: boolean;
   /** Pages holding a stream from the virtual camera, previews excluded. */
   siteConsumers: number;
+  /** A site's connection failed and it has to select the camera again. */
+  siteLost: boolean;
   output: OutputSettings;
   stats: PipelineStats;
 }

@@ -1,7 +1,12 @@
 import type { RequestedSize } from '../messaging/consumer-protocol';
 import { VIRTUAL_CAMERA_LABEL } from '../shared/constants';
-import { requestedSize, requestsDevice, shouldListVirtual } from './selection';
-import { type CameraSession, type DeviceIdentity, presentTrack } from './track';
+import {
+  requestedSize,
+  requestsVirtualCamera,
+  shouldListVirtual,
+  unsatisfiable,
+} from './selection';
+import { type CameraSession, type DeviceIdentity, presentStream, presentTrack } from './track';
 
 export interface CameraBridge {
   /** Null when the extension does not answer, for example after it was reloaded. */
@@ -22,36 +27,48 @@ export function installVirtualCamera(deps: InstallDeps): void {
   const { target, bridge } = deps;
   const nativeGetUserMedia = target.getUserMedia;
   const nativeEnumerateDevices = target.enumerateDevices;
+  let known: DeviceIdentity | null = null;
 
   target.enumerateDevices = async function (this: MediaDevices) {
     const devices = await nativeEnumerateDevices.call(this);
-    const identity = await bridge.describe();
-    if (!identity || !shouldListVirtual(devices, await deps.queryCameraPermission())) {
-      return devices;
-    }
-    return [...devices, deps.createDeviceInfo({ ...identity, label: VIRTUAL_CAMERA_LABEL })];
+    // A camera that vanishes from the list can make a site switch to the physical webcam.
+    known = (await bridge.describe()) ?? known;
+    if (!known || !shouldListVirtual(devices, await deps.queryCameraPermission())) return devices;
+    return [...devices, deps.createDeviceInfo({ ...known, label: VIRTUAL_CAMERA_LABEL })];
   };
 
   target.getUserMedia = async function (this: MediaDevices, constraints?: MediaStreamConstraints) {
     const video = constraints?.video;
-    // Requests without a deviceId never wait for the extension.
-    const namesDevice = typeof video === 'object' && video.deviceId !== undefined;
-    const identity = namesDevice ? await bridge.describe() : null;
-    if (!identity || !requestsDevice(video, identity.deviceId)) {
-      return nativeGetUserMedia.call(this, constraints);
-    }
+    if (!requestsVirtualCamera(video)) return nativeGetUserMedia.call(this, constraints);
 
     const audioTracks = await acquireAudio(this, constraints?.audio);
     try {
-      const session = await bridge.open(requestedSize(video));
-      return deps.createStream([...audioTracks, presentTrack(session, identity)]);
-    } catch (cause) {
+      return presentStream([...audioTracks, await acquireVideo(video)], deps.createStream);
+    } catch (error) {
       for (const track of audioTracks) track.stop();
-      throw Object.assign(new DOMException('Could not start video source', 'NotReadableError'), {
-        cause,
-      });
+      throw error;
     }
   };
+
+  async function acquireVideo(video: MediaTrackConstraints): Promise<MediaStreamTrack> {
+    let session: CameraSession;
+    try {
+      const identity = await bridge.describe();
+      if (!identity) throw new Error('The extension did not answer');
+      known = identity;
+      session = await bridge.open(requestedSize(video));
+    } catch (cause) {
+      const error = new DOMException('Could not start video source', 'NotReadableError');
+      throw Object.assign(error, { cause });
+    }
+    const failed = unsatisfiable(video, session.output());
+    if (failed) {
+      session.track.stop();
+      session.release();
+      throw new OverconstrainedError(failed);
+    }
+    return presentTrack(session, known, video);
+  }
 
   /** Applies the site's camera permission and returns native audio, with a single prompt. */
   async function acquireAudio(
