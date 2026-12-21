@@ -1,0 +1,101 @@
+# Arquitetura
+
+```
+Estúdio / Side Panel --comandos--> Motor (offscreen document) --quadros--> preview
+                                      |
+                                      | WebRTC local, um por consumidor
+                                      v
+Página do Meet: page-camera (MAIN) <-> page-bridge (ISOLATED) <-> sinalização
+
+Service worker: cria e fecha o motor, registra os scripts dos sites ativados
+
+Motor: fonte -> ajustes -> tracking (opcional) -> saída
+```
+
+## Partes
+
+| Pasta                       | Responsabilidade                                                       |
+| --------------------------- | ---------------------------------------------------------------------- |
+| `entrypoints/`              | Service worker, motor, scripts da página, estúdio e Side Panel         |
+| `src/engine`                | Dono do estado, das fontes e das conexões                              |
+| `src/sources`               | Abrir, trocar e desligar fontes                                        |
+| `src/pipeline`              | Worker que desenha cada quadro. Não conhece `chrome.*` nem a interface |
+| `src/tracking`              | Contrato e execução de trackers                                        |
+| `src/transport`             | Conexão WebRTC local, dos dois lados                                   |
+| `src/virtual-camera`        | Adaptação de `getUserMedia`, `enumerateDevices` e do track             |
+| `src/messaging`             | Mensagens entre as partes, validadas com Zod                           |
+| `src/ui`                    | Componentes e estado da interface                                      |
+| `src/shared`, `src/storage` | Configurações, erros, sites e armazenamento                            |
+
+## Decisões
+
+**Motor no offscreen document.** É a única parte da extensão que mantém mídia aberta com o estúdio fechado e o Meet na frente. Numa aba comum, o Chrome reduz o ritmo quando ela fica atrás de outra: medimos 12 FPS em vez de 30. O service worker não serve, porque não tem APIs de mídia e pode ser encerrado a qualquer momento.
+
+**WebRTC local para chegar à página.** `MediaStreamTrack` e `VideoFrame` não atravessam da extensão para a página. A conexão não usa STUN nem TURN e só aceita endereços locais. Custa uma compressão e cerca de 30 ms.
+
+**A câmera é uma adaptação da página, não um dispositivo do sistema.** Um script troca duas funções de `navigator.mediaDevices`. Só responde a pedidos que citam o id da câmera virtual; os outros seguem para o navegador sem alteração. O nome identifica a extensão.
+
+**Parar não encerra o track.** Se encerrasse, o site poderia abrir a webcam sozinho. O site recebe o quadro "Câmera parada".
+
+**Ids com prefixo fixo.** Se a extensão não responder, um id salvo ainda é reconhecido e o pedido falha. Sem isso, o navegador trataria o id como sugestão e abriria a webcam.
+
+**A fonte anterior fica até a próxima estar pronta.** Cancelar o seletor de tela não interrompe nada.
+
+**Estado só no motor.** A interface o assina com `useSyncExternalStore`, por isso não há Zustand. O motor não acessa `chrome.storage`: a interface salva, e o service worker entrega o estado salvo ao criar o motor.
+
+**WebCodecs só pelo `VideoFrame`.** O WebRTC já codifica.
+
+## Permissões
+
+| Permissão                             | Motivo                                                                       |
+| ------------------------------------- | ---------------------------------------------------------------------------- |
+| `storage`                             | Configurações, tema e um identificador local usado para gerar o id da câmera |
+| `offscreen`                           | Motor                                                                        |
+| `scripting`                           | Registrar os scripts só nos sites ativados                                   |
+| `sidePanel`                           | Controles durante a chamada                                                  |
+| `https://meet.google.com/*`, opcional | Pedida quando o usuário ativa o Meet                                         |
+
+`http://localhost/*` existe apenas nos builds de desenvolvimento e de testes.
+
+## Segurança
+
+A página é tratada como não confiável. Ela só pode pedir um stream, negociar a conexão, mudar o tamanho e fechar.
+
+- `page-bridge` roda isolado da página e confere a permissão de câmera do site antes de abrir. Se ela for bloqueada durante o uso, corta o vídeo.
+- O motor confere a origem de cada conexão. Comandos do estúdio só são aceitos de páginas da extensão.
+- O service worker confere o acesso ao site a cada pedido. Desativar o Meet corta o vídeo na hora.
+- No máximo quatro consumidores ao mesmo tempo.
+- Um script da própria página consegue perceber que a câmera é uma extensão. Isso é intencional: ela não se apresenta como dispositivo do sistema.
+
+## Adicionar tracking
+
+Nenhum algoritmo vem incluído. O contrato está em `src/tracking/contract.ts`:
+
+1. Implemente `TrackingEngine`: `init` carrega o modelo, `process` recebe um quadro e devolve o resultado, `dispose` libera.
+2. Escreva um `TrackingAdapter` com a função `draw`, que desenha o resultado, e o modo de sincronismo.
+3. Devolva o adapter em `createTracker`, em `src/tracking/active.ts`.
+
+| Modo      | Comportamento                                                               | Serve para                    |
+| --------- | --------------------------------------------------------------------------- | ----------------------------- |
+| `latest`  | Nunca atrasa a saída. Desenha o resultado mais recente sobre o quadro atual | Pontos do rosto, mãos, caixas |
+| `aligned` | Cada quadro espera o próprio resultado. Custa atraso e pode custar FPS      | Segmentação de fundo          |
+
+O tracker roda no worker do pipeline, recebe a imagem já ajustada e não pode fechar nem guardar o quadro. Se ele falhar, o vídeo continua. Modelos e WebAssembly precisam estar no pacote da extensão, e WebAssembly exige `'wasm-unsafe-eval'` na CSP do manifesto.
+
+## Native Messaging: avaliação
+
+Para aparecer em apps fora do Chrome, seria preciso instalar um componente nativo que registrasse uma câmera no sistema:
+
+- **macOS:** uma Camera Extension (CoreMediaIO), dentro de um app assinado e notarizado, aprovada pelo usuário nos Ajustes do Sistema.
+- **Windows:** uma câmera virtual do Media Foundation no Windows 11, ou um filtro DirectShow nas versões anteriores.
+- **Linux:** o módulo `v4l2loopback`.
+
+Native Messaging troca mensagens JSON e limita cada mensagem do app para o Chrome a 1 MB. Um quadro 1080p sem compressão passa disso, então ele serviria só para controle. O vídeo iria por outro caminho, como uma conexão WebRTC local com o app, que reaproveitaria `src/transport`.
+
+Recomendação: fazer só se for necessário usar a câmera fora do Chrome. Custa um app por sistema, assinatura, instalador e atualização. A extensão atual continuaria igual, com o app como mais um consumidor.
+
+## Riscos conhecidos
+
+- O Meet pode mudar a forma como pede ou valida a câmera.
+- O Chrome já tem uma permissão de rede local e pode estendê-la ao WebRTC. A alternativa é enviar `ImageBitmap` por um iframe da extensão dentro da página, atrás da mesma interface de `src/transport`.
+- Políticas de empresa podem bloquear extensões, captura de tela ou WebRTC.
