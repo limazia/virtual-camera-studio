@@ -4,6 +4,7 @@ import { CameraSender } from './sender';
 class FakePeer {
   static last: FakePeer;
   connectionState = 'new';
+  signalingState = 'stable';
   localDescription = { sdp: 'offer' };
   onconnectionstatechange = () => {};
   restartIce = vi.fn();
@@ -64,6 +65,20 @@ describe('CameraSender', () => {
     await vi.advanceTimersByTimeAsync(60_000);
     expect(peer.restartIce).toHaveBeenCalledTimes(3);
     expect(onFailure).toHaveBeenCalledOnce();
+  });
+
+  it('does not send a second offer while the page still owes an answer', async () => {
+    const { peer, emit } = await setup();
+    const offers = () => emit.mock.calls.filter(([event]) => event.type === 'offer').length;
+    peer.become('connected');
+    peer.become('failed');
+    await vi.advanceTimersByTimeAsync(0);
+    peer.signalingState = 'have-local-offer';
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(offers()).toBe(2);
+    peer.signalingState = 'stable';
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(offers()).toBe(3);
   });
 
   it('fails at once when it never connected, so the page can try again', async () => {

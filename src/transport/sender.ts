@@ -84,6 +84,8 @@ export class CameraSender {
 
   private offer(): void {
     this.enqueue(async () => {
+      // The page still owes an answer. A second offer would make that answer stale.
+      if (this.peer.signalingState === 'have-local-offer') return;
       await this.peer.setLocalDescription();
       this.emit({
         type: 'offer',
