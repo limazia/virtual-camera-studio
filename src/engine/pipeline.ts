@@ -1,0 +1,30 @@
+import PipelineWorker from '../pipeline/pipeline.worker?worker';
+import type { PipelineMessage, PipelineReport, PipelineState } from '../pipeline/worker-protocol';
+
+export class Pipeline {
+  readonly previewTrack: MediaStreamTrack;
+  readonly programTrack: MediaStreamTrack;
+  private readonly worker = new PipelineWorker();
+
+  constructor(state: PipelineState, onReport: (report: PipelineReport) => void) {
+    const preview = new MediaStreamTrackGenerator({ kind: 'video' });
+    const program = new MediaStreamTrackGenerator({ kind: 'video' });
+    preview.contentHint = 'motion';
+    program.contentHint = 'motion';
+    this.previewTrack = preview;
+    this.programTrack = program;
+    this.worker.onmessage = ({ data }: MessageEvent<PipelineReport>) => onReport(data);
+    this.post({ type: 'init', preview: preview.writable, program: program.writable, state }, [
+      preview.writable,
+      program.writable,
+    ]);
+  }
+
+  update(state: PipelineState): void {
+    this.post({ type: 'update', state });
+  }
+
+  private post(message: PipelineMessage, transfer: Transferable[] = []): void {
+    this.worker.postMessage(message, transfer);
+  }
+}

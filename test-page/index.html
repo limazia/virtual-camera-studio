@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <title>Página de testes da câmera virtual</title>
+  </head>
+  <body>
+    <h1>Página de testes da câmera virtual</h1>
+    <label>Câmera <select id="cameras"></select></label>
+    <button id="refresh" type="button">Listar câmeras</button>
+    <button id="open" type="button">Abrir</button>
+    <button id="close" type="button">Fechar</button>
+    <p id="info" role="status">Nenhuma câmera aberta.</p>
+    <video autoplay muted playsinline width="640"></video>
+    <script nonce="test-page">
+      const $ = (selector) => document.querySelector(selector);
+      const video = $('video');
+      let frames = 0;
+      const count = () => {
+        frames++;
+        video.requestVideoFrameCallback(count);
+      };
+      video.requestVideoFrameCallback(count);
+      setInterval(() => {
+        const track = video.srcObject?.getVideoTracks()[0];
+        if (track) {
+          $('#info').textContent =
+            `${track.label}: ${video.videoWidth} × ${video.videoHeight}, ${frames} FPS, ${track.readyState}`;
+        }
+        frames = 0;
+      }, 1000);
+      const list = async () => {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const selected = $('#cameras').value;
+        $('#cameras').replaceChildren(
+          ...devices
+            .filter((device) => device.kind === 'videoinput')
+            .map((device) => new Option(device.label || 'Câmera sem nome', device.deviceId)),
+        );
+        if (selected) $('#cameras').value = selected;
+      };
+      const close = () => {
+        for (const track of video.srcObject?.getTracks() ?? []) track.stop();
+        video.srcObject = null;
+        $('#info').textContent = 'Nenhuma câmera aberta.';
+      };
+      $('#refresh').onclick = async () => {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        for (const track of stream.getTracks()) track.stop();
+        await list();
+      };
+      $('#open').onclick = async () => {
+        close();
+        try {
+          video.srcObject = await navigator.mediaDevices.getUserMedia({
+            video: { deviceId: { exact: $('#cameras').value } },
+          });
+        } catch (error) {
+          $('#info').textContent = `Falhou: ${error.name}`;
+        }
+      };
+      $('#close').onclick = close;
+      list();
+    </script>
+  </body>
+</html>

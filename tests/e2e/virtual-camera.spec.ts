@@ -1,0 +1,153 @@
+import { expect, LABEL, listCameras, openVirtualCamera, PAGE_URL, picture, test } from './fixtures';
+
+test('is listed next to the physical camera', async ({ openSite }) => {
+  const site = await openSite();
+  await listCameras(site);
+  await expect(site.locator('#cameras option')).toHaveText([/fake_device/, LABEL]);
+});
+
+test('leaves a generic camera request to the browser', async ({ openSite, openStudio }) => {
+  const studio = await openStudio();
+  await studio.locator('#toggle').click();
+  const site = await openSite();
+  const label = await site.evaluate(async () => {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+    return stream.getVideoTracks()[0]?.label;
+  });
+  expect(label).toContain('fake_device');
+});
+
+test('delivers the source, and stopping shows a card without ending the track', async ({
+  openSite,
+  openStudio,
+}) => {
+  const studio = await openStudio();
+  await expect.poll(() => picture(studio)).toBe('pattern');
+  const site = await openSite();
+  await openVirtualCamera(site);
+  await expect.poll(() => picture(site)).toBe('standby');
+  await expect(studio.locator('#status')).toContainText('Câmera parada. O site vê');
+
+  await studio.locator('#toggle').click();
+  await expect(studio.locator('#status')).toContainText('No ar');
+  await expect.poll(() => picture(site)).toBe('pattern');
+  await expect(site.locator('#info')).toContainText(/1280 × 720, (2[4-9]|3[0-2]) FPS, live/);
+
+  await studio.locator('#toggle').click();
+  await expect.poll(() => picture(site)).toBe('standby');
+  await expect(site.locator('#info')).toContainText('live');
+  await expect.poll(() => picture(studio)).toBe('pattern');
+});
+
+test('keeps streaming with the studio closed, then shuts the engine down', async ({
+  openSite,
+  openStudio,
+  worker,
+}) => {
+  const engines = () =>
+    worker.evaluate(
+      async () =>
+        (await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT' as never] }))
+          .length,
+    );
+  let studio = await openStudio();
+  await studio.locator('#toggle').click();
+  const site = await openSite();
+  await openVirtualCamera(site);
+  await studio.close();
+  await expect.poll(() => picture(site)).toBe('pattern');
+  await expect(site.locator('#info')).toContainText(/ (2[4-9]|3[0-2]) FPS/);
+  expect(await engines()).toBe(1);
+
+  studio = await openStudio();
+  await studio.locator('#toggle').click();
+  await studio.close();
+  await site.close();
+  await expect.poll(engines, { timeout: 12_000 }).toBe(0);
+});
+
+test('honours smaller sizes and keeps clones alive', async ({ openSite }) => {
+  const site = await openSite();
+  await listCameras(site);
+  const result = await site.evaluate(async (label) => {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const deviceId = devices.find((device) => device.label === label)?.deviceId ?? '';
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: true,
+      video: { deviceId: { exact: deviceId }, width: 640, height: 360 },
+    });
+    const track = stream.getVideoTracks()[0] as MediaStreamTrack;
+    const clone = track.clone();
+    track.stop();
+    const video = document.querySelector('video') as HTMLVideoElement;
+    video.srcObject = new MediaStream([clone]);
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+    const { width, height, deviceId: reported } = clone.getSettings();
+    return {
+      audio: stream.getAudioTracks().length,
+      original: track.readyState,
+      clone: clone.readyState,
+      settings: [width, height],
+      picture: [video.videoWidth, video.videoHeight],
+      sameDevice: reported === deviceId,
+    };
+  }, LABEL);
+  expect(result).toEqual({
+    audio: 1,
+    original: 'ended',
+    clone: 'live',
+    settings: [640, 360],
+    picture: [640, 360],
+    sameDevice: true,
+  });
+});
+
+test('respects a site whose camera is blocked', async ({ context, openSite }) => {
+  const site = await openSite();
+  await listCameras(site);
+  await expect(site.locator('#cameras option')).toHaveCount(2);
+  const deviceId = await site.locator('#cameras option').last().getAttribute('value');
+  const cdp = await context.newCDPSession(site);
+  await cdp.send('Browser.setPermission', {
+    origin: PAGE_URL,
+    permission: { name: 'camera' },
+    setting: 'denied',
+  });
+  const outcome = await site.evaluate(
+    (id) =>
+      navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: id ?? '' } } }).then(
+        () => 'opened',
+        (error: DOMException) => error.name,
+      ),
+    deviceId,
+  );
+  expect(outcome).toBe('NotAllowedError');
+});
+
+test('leaves nothing connected after quick reopening, and stays offline', async ({
+  context,
+  openSite,
+  openStudio,
+}) => {
+  const external: string[] = [];
+  context.on('request', (request) => {
+    const url = new URL(request.url());
+    if (url.protocol.startsWith('http') && url.hostname !== 'localhost') external.push(url.href);
+  });
+  const studio = await openStudio();
+  await studio.locator('#toggle').click();
+  const site = await openSite();
+  await listCameras(site);
+  await site.evaluate(async (label) => {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const deviceId = devices.find((device) => device.label === label)?.deviceId ?? '';
+    for (let i = 0; i < 10; i++) {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { deviceId } });
+      stream.getTracks()[0]?.stop();
+    }
+  }, LABEL);
+  await expect(studio.locator('#status')).toContainText('nenhum site usando');
+  await openVirtualCamera(site);
+  await expect.poll(() => picture(site)).toBe('pattern');
+  expect(external).toEqual([]);
+});
