@@ -27,12 +27,14 @@ async function identify(): Promise<DeviceIdentity> {
   };
 }
 
+const cameraPermission = () => navigator.permissions.query({ name: 'camera' as PermissionName });
+
 /**
  * Enforced here because the page can tamper with its own script. A computer without a webcam
  * never gets the browser's prompt, so there the activation in the studio is the consent.
  */
 async function cameraAllowed(): Promise<boolean> {
-  const { state } = await navigator.permissions.query({ name: 'camera' as PermissionName });
+  const { state } = await cameraPermission();
   if (state !== 'prompt') return state === 'granted';
   const devices = await navigator.mediaDevices.enumerateDevices();
   return !devices.some((device) => device.kind === 'videoinput');
@@ -42,22 +44,33 @@ const refuse = (page: MessagePort, code: StudioErrorCode) =>
   page.postMessage({ type: 'error', code } satisfies ConsumerEvent);
 
 async function consume(page: MessagePort): Promise<void> {
-  if (await cameraAllowed().catch(() => false)) relay(page);
-  else refuse(page, 'permission-denied');
+  const permission = await cameraPermission();
+  if (!(await cameraAllowed().catch(() => false))) return refuse(page, 'permission-denied');
+  const stop = relay(page);
+  // Only a block cuts the feed. A one-time grant can return to `prompt` during a call, because
+  // Chrome does not know that the virtual camera is in use.
+  permission.addEventListener('change', () => {
+    if (permission.state !== 'denied') return;
+    refuse(page, 'permission-denied');
+    stop();
+  });
 }
 
-function relay(page: MessagePort): void {
+/** Returns a function that cuts the feed. */
+function relay(page: MessagePort): () => void {
   const channel = openEngineChannel();
+  const stop = () => {
+    channel.close();
+    page.close();
+  };
   channel.onEvent((event: ConsumerEvent) => page.postMessage(event));
   page.onmessage = ({ data }) => {
     const request = consumerRequestSchema.safeParse(data);
     if (!request.success) return refuse(page, 'invalid-request');
     channel.send(request.data);
-    if (request.data.type === 'close') {
-      channel.close();
-      page.close();
-    }
+    if (request.data.type === 'close') stop();
   };
+  return stop;
 }
 
 export default defineUnlistedScript(() => {

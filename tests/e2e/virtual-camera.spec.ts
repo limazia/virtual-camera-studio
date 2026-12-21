@@ -202,3 +202,16 @@ test('refuses a page that bypasses the camera adapter while blocked', async ({
   );
   expect(answer).toEqual({ type: 'error', code: 'permission-denied' });
 });
+
+test('cuts the feed when the camera is blocked during use', async ({ context, openSite }) => {
+  const site = await openSite();
+  await openVirtualCamera(site);
+  await expect(site.locator('#info')).toContainText(/, [1-9]\d* FPS, live/);
+  const cdp = await context.newCDPSession(site);
+  await cdp.send('Browser.setPermission', {
+    origin: PAGE_URL,
+    permission: { name: 'camera' },
+    setting: 'denied',
+  });
+  await expect(site.locator('#info')).toContainText(', 0 FPS, live');
+});

@@ -6,7 +6,7 @@ Extensão do Chrome que oferece uma câmera virtual no Google Meet. O vídeo é 
 
 ## Carregar no Chrome
 
-1. Rode `pnpm install` e `pnpm build`.
+1. Rode `npm install` e `npm run build`.
 2. Abra `chrome://extensions` e ligue o **Modo do desenvolvedor**.
 3. Clique em **Carregar sem compactação** e escolha a pasta `dist/chrome-mv3-production`.
 
@@ -22,12 +22,12 @@ Extensão do Chrome que oferece uma câmera virtual no Google Meet. O vídeo é 
 
 ## Desenvolver
 
-| Comando                                      | O que faz                                                                                        |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `pnpm dev`                                   | Abre o Chrome com recarga automática                                                             |
-| `pnpm test`                                  | Testes unitários                                                                                 |
-| `pnpm test:e2e`                              | Testes no Chromium com a extensão carregada. Antes, rode `pnpm exec playwright install chromium` |
-| `pnpm test:page`                             | Página de testes em `http://localhost:4599`                                                      |
-| `pnpm typecheck`, `pnpm lint`, `pnpm format` | Tipos, lint e formatação                                                                         |
+| Comando                                               | O que faz                                                                                  |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `npm run dev`                                         | Abre o Chrome com recarga automática                                                       |
+| `npm test`                                            | Testes unitários                                                                           |
+| `npm run test:e2e`                                    | Testes no Chromium com a extensão carregada. Antes, rode `npx playwright install chromium` |
+| `npm run test:page`                                   | Página de testes em `http://localhost:4599`                                                |
+| `npm run typecheck`, `npm run lint`, `npm run format` | Tipos, lint e formatação                                                                   |
 
 A página de testes só funciona nos builds de desenvolvimento e de testes. O build de produção acessa apenas o Meet, e só depois que você ativa.
