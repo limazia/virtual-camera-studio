@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { browser } from 'wxt/browser';
-import { syncSites } from '../messaging/background-client';
 import { openEngineChannel } from '../messaging/engine-channel';
 import type { EngineState } from '../messaging/studio-protocol';
 import { receiveCamera } from '../transport/receiver';
@@ -67,52 +66,25 @@ export function usePreview(generation: number, width: number) {
   return { ref, status, retry: () => setAttempt((count) => count + 1) };
 }
 
-export interface SiteAccess {
-  /** Match patterns the user activated. Null while unknown. */
-  origins: string[] | null;
-  notice: string | null;
-  change: (name: string, origins: string[], activate: boolean) => Promise<void>;
-}
+const EVERY_SITE = { origins: ['https://*/*'] };
 
-export function useSiteAccess(): SiteAccess {
-  const [origins, setOrigins] = useState<string[] | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-
-  const read = useCallback(async () => {
-    setOrigins((await browser.permissions.getAll()).origins ?? []);
-  }, []);
+/** The browser lets the user narrow an extension's sites, which hides the camera from the rest. */
+export function useLimitedAccess() {
+  const [limited, setLimited] = useState(false);
 
   useEffect(() => {
-    const update = () => void read();
-    update();
-    browser.permissions.onAdded.addListener(update);
-    browser.permissions.onRemoved.addListener(update);
+    const read = () =>
+      void browser.permissions.contains(EVERY_SITE).then((all) => setLimited(!all));
+    read();
+    browser.permissions.onAdded.addListener(read);
+    browser.permissions.onRemoved.addListener(read);
     return () => {
-      browser.permissions.onAdded.removeListener(update);
-      browser.permissions.onRemoved.removeListener(update);
+      browser.permissions.onAdded.removeListener(read);
+      browser.permissions.onRemoved.removeListener(read);
     };
-  }, [read]);
+  }, []);
 
-  const change = async (name: string, sites: string[], activate: boolean) => {
-    try {
-      // The request must be the first await, or Chrome drops the user gesture.
-      const changed = activate
-        ? await browser.permissions.request({ origins: sites })
-        : await browser.permissions.remove({ origins: sites });
-      if (!changed) return;
-      if (!(await syncSites())) throw new Error('The site scripts were not registered');
-      setNotice(
-        activate
-          ? `${name}: ativado. Recarregue as abas que já estavam abertas.`
-          : `${name}: desativado. Recarregue as abas abertas. O site pode voltar a usar sua webcam.`,
-      );
-    } catch {
-      setNotice('O Chrome não aplicou a mudança. Recarregue a extensão e tente de novo.');
-    }
-    await read();
-  };
-
-  return { origins, notice, change };
+  return { limited, allow: () => void browser.permissions.request(EVERY_SITE).catch(() => {}) };
 }
 
 /** Webcams this extension may already use. Empty until the user allows access. */

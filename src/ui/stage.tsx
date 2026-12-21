@@ -152,7 +152,7 @@ export function Stage({
         <span>{left}</span>
         <span>{right}</span>
       </div>
-      <div className="relative aspect-video max-h-[calc(100dvh-300px)] min-h-52 w-full">
+      <div className="relative aspect-video max-h-[calc(100dvh-260px)] min-h-52 w-full max-sm:max-h-[45dvh]">
         <video
           ref={preview.ref}
           autoPlay

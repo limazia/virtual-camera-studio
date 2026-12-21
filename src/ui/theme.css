@@ -57,6 +57,8 @@
   --color-stage-foreground: var(--stage-foreground);
   --color-stage-muted: var(--stage-muted);
   --color-overlay: var(--overlay);
+  /* From here the adjustments fit beside the preview. */
+  --breakpoint-wide: 56.25rem;
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 8px;

@@ -1,10 +1,7 @@
 import type { Browser } from 'wxt/browser';
 import { closeEngine } from '../messaging/background-client';
-import {
-  CONSUMER_PORT,
-  type ConsumerEvent,
-  consumerRequestSchema,
-} from '../messaging/consumer-protocol';
+import { type ConsumerEvent, consumerRequestSchema } from '../messaging/consumer-protocol';
+import { CONSUMER_PORT } from '../messaging/page-link';
 import {
   type EngineState,
   STUDIO_PORT,
@@ -45,7 +42,7 @@ export class Engine {
   constructor(
     private readonly extensionOrigin: string,
     { settings, source }: SavedState,
-    /** Match patterns of the sites the user activated. */
+    /** Match patterns of the sites the browser lets this extension reach. */
     private allowed: readonly string[],
   ) {
     this.state = {
@@ -93,7 +90,7 @@ export class Engine {
     } else port.disconnect();
   }
 
-  /** Stops feeding pages of sites the user has deactivated. No site left stops the camera. */
+  /** Stops feeding pages the user took away in the browser. No site left stops the camera. */
   setSites(allowed: readonly string[]): void {
     this.allowed = allowed;
     for (const [port, consumer] of this.consumers) {
@@ -192,7 +189,7 @@ export class Engine {
     port.onDisconnect.addListener(remove);
     port.onMessage.addListener((message: unknown) => {
       const request = consumerRequestSchema.safeParse(message);
-      if (!request.success) return;
+      if (!request.success) return emit({ type: 'error', code: 'invalid-request' });
       if (request.data.type === 'close') {
         remove();
         port.disconnect();

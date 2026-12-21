@@ -1,11 +1,7 @@
 import { browser } from 'wxt/browser';
 import { ensureEngine } from './background-client';
-import {
-  CONSUMER_PORT,
-  type ConsumerChannel,
-  type ConsumerEvent,
-  type ConsumerRequest,
-} from './consumer-protocol';
+import type { ConsumerChannel, ConsumerEvent, ConsumerRequest } from './consumer-protocol';
+import { CONSUMER_PORT } from './page-link';
 
 /**
  * Consumer channel straight to the engine. If the engine was closing as we connected,

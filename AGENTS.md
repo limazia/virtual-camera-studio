@@ -1,6 +1,6 @@
 # Guidance for coding agents
 
-Chrome MV3 extension that offers a virtual camera to the call sites the user activates. Read [ARCHITECTURE.md](ARCHITECTURE.md) before changing media, permissions or messaging.
+Chrome MV3 extension that offers a virtual camera to every site the user allows to use a camera. Read [ARCHITECTURE.md](ARCHITECTURE.md) before changing media, permissions or messaging.
 
 ## Commands
 
@@ -16,7 +16,8 @@ Use npm and npx. Do not use pnpm or yarn.
 - Stopping never ends the page's track.
 - A webcam or capture is released as soon as nothing needs its picture.
 - Every `VideoFrame` and `ImageBitmap` is closed exactly once, by whoever owns it.
-- The page is untrusted: validate its messages with Zod and enforce permission in `page-bridge.ts`, never only in `page-camera.ts`.
+- The page is untrusted: the engine validates its messages with Zod, and `page-bridge.ts` enforces camera permission, never only `page-camera.ts`.
+- The scripts run in every page: keep them small, and reveal nothing to a site without camera permission.
 - No external requests, telemetry, remote code or new permission without the user's decision.
 - `src/pipeline` imports neither `chrome.*` nor `src/ui`.
 

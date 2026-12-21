@@ -1,24 +1,10 @@
 import { browser } from 'wxt/browser';
-import { z } from './zod';
 
-export const backgroundRequestSchema = z.object({
-  target: z.literal('background'),
-  type: z.enum(['ensure-engine', 'close-engine', 'sync-sites']),
-});
-export type BackgroundRequest = z.infer<typeof backgroundRequestSchema>;
+// Loaded by the bridge in every page, so it must stay small: no schemas here.
+export type BackgroundRequest = 'ensure-engine' | 'close-engine';
 
-const request = (type: BackgroundRequest['type']): Promise<unknown> =>
-  browser.runtime.sendMessage({ target: 'background', type } satisfies BackgroundRequest);
+const request = (type: BackgroundRequest): Promise<unknown> =>
+  browser.runtime.sendMessage({ target: 'background', type });
 
 export const ensureEngine = () => request('ensure-engine');
-/** Resolves true once the scripts of every activated site are registered. */
-export const syncSites = () => request('sync-sites');
 export const closeEngine = () => request('close-engine');
-
-/** Tells the engine which sites may use the camera now. */
-export const setSitesSchema = z.object({
-  target: z.literal('engine'),
-  type: z.literal('set-sites'),
-  origins: z.array(z.string()),
-});
-export type SetSites = z.infer<typeof setSitesSchema>;

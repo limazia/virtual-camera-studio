@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeSites, isAllowed, matches, siteName, siteNames, toPattern } from './sites';
+import { isAllowed, matches, siteName, siteNames } from './sites';
 
 describe('matches', () => {
   it.each([
@@ -25,42 +25,12 @@ describe('matches', () => {
   });
 });
 
-describe('toPattern', () => {
-  it.each([
-    ['https://teams.microsoft.com/v2/?meeting=1', 'https://teams.microsoft.com/*'],
-    ['  whereby.com/room ', 'https://whereby.com/*'],
-    ['calls.example.com:8443/x', 'https://calls.example.com/*'],
-    ['http://example.com', null],
-    ['chrome://settings', null],
-    ['file:///etc/hosts', null],
-    ['https://*/', null],
-    ['reunião', null],
-    ['', null],
-  ])('%s becomes %s', (address, expected) => {
-    expect(toPattern(address)).toBe(expected);
-  });
-});
-
 it('names sites the way people know them', () => {
   expect(siteName('https://teams.live.com')).toBe('Microsoft Teams');
   expect(siteName('https://us05web.zoom.us')).toBe('Zoom');
-  expect(siteName('https://whereby.com/*')).toBe('whereby.com');
-  expect(siteName('https://*/*')).toBe('Todos os sites');
+  expect(siteName('https://whereby.com')).toBe('whereby.com');
   expect(siteNames(['https://teams.live.com', 'https://teams.microsoft.com'])).toBe(
     'Microsoft Teams',
   );
   expect(siteNames(['https://teams.live.com', 'https://whereby.com'])).toBe('2 sites');
-  expect(
-    activeSites([
-      'https://teams.live.com/*',
-      'https://whereby.com/*',
-      'https://teams.microsoft.com/*',
-    ]),
-  ).toEqual([
-    {
-      name: 'Microsoft Teams',
-      origins: ['https://teams.live.com/*', 'https://teams.microsoft.com/*'],
-    },
-    { name: 'whereby.com', origins: ['https://whereby.com/*'] },
-  ]);
 });

@@ -79,11 +79,8 @@ export function installVirtualCamera(deps: InstallDeps): void {
     if (permission === 'denied') {
       throw new DOMException('Permission denied', 'NotAllowedError');
     }
-    let askForCamera = false;
-    if (permission === 'prompt') {
-      const devices = await nativeEnumerateDevices.call(media);
-      askForCamera = devices.some((device) => device.kind === 'videoinput');
-    }
+    // Without a physical camera the browser has nothing to ask about and refuses by itself.
+    const askForCamera = permission === 'prompt';
     if (!audio && !askForCamera) return [];
     const stream = await nativeGetUserMedia.call(media, {
       ...(audio ? { audio } : {}),

@@ -46,11 +46,6 @@ export const test = base.extend<Fixtures>({
   },
   worker: async ({ context }, use) => {
     const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
-    await base.expect
-      .poll(() =>
-        worker.evaluate(async () => (await chrome.scripting.getRegisteredContentScripts()).length),
-      )
-      .toBe(2);
     await use(worker);
   },
   openStudio: async ({ context, worker }, use) => {

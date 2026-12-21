@@ -8,16 +8,13 @@ beforeAll(async () => {
   ({ StartButton } = await import('./controls'));
 });
 
-const label = (running: boolean) =>
-  renderToStaticMarkup(
-    <StartButton
-      state={{ running, source: { kind: 'screen' } } as EngineState}
-      access={{ origins: [], notice: null, change: async () => {} }}
-      onSites={() => {}}
-    />,
-  );
+const button = (state: Partial<EngineState>) =>
+  renderToStaticMarkup(<StartButton state={{ sourceError: null, ...state } as EngineState} />);
 
-it('always offers to stop a running camera, even without site access', () => {
-  expect(label(true)).toContain('Parar câmera');
-  expect(label(false)).toContain('Ativar em um site');
+it('always lets a running camera stop, and only starts with a working source', () => {
+  const source = { kind: 'pattern' } as const;
+  expect(button({ running: true, source: null })).not.toContain('disabled=""');
+  expect(button({ running: false, source })).not.toContain('disabled=""');
+  expect(button({ running: false, source: null })).toContain('disabled=""');
+  expect(button({ running: false, source, sourceError: 'device-busy' })).toContain('disabled=""');
 });

@@ -206,7 +206,8 @@ test('can be operated by keyboard and remembers the theme', async ({ openStudio 
   await expect(dialog).toBeHidden();
   await expect(studio.getByRole('button', { name: 'Configurações' })).toBeFocused();
   await studio.getByRole('radio', { name: '720p' }).focus();
-  await studio.keyboard.press('ArrowRight');
+  // Radix selects on the next task and only while the key is down, as in any real key press.
+  await studio.keyboard.press('ArrowRight', { delay: 50 });
   await expect(studio.getByRole('radio', { name: '1080p' })).toBeChecked();
   await studio.reload();
   await expect(studio.locator('html')).toHaveAttribute('data-theme', 'dark');
@@ -334,7 +335,7 @@ test('lets the side panel pick another file of the same kind', async ({ openStud
   const panel = await openPanel(studio);
   await panel.locator('[data-file="image"]').setInputFiles(await halves(studio));
   const chooser = panel.waitForEvent('filechooser');
-  await panel.getByRole('button', { name: 'Escolher outra imagem' }).click();
+  await panel.getByRole('button', { name: 'Trocar imagem' }).click();
   await chooser;
 });
 

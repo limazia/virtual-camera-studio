@@ -40,5 +40,3 @@ export interface ConsumerChannel {
   onEvent(listener: (event: ConsumerEvent) => void): void;
   close(): void;
 }
-
-export const CONSUMER_PORT = 'consumer';

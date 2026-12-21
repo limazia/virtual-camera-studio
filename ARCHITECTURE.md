@@ -7,7 +7,7 @@ Estúdio / Side Panel --comandos--> Motor (offscreen document) --quadros--> prev
                                       v
 Página do site: page-camera (MAIN) <-> page-bridge (ISOLATED) <-> sinalização
 
-Service worker: cria e fecha o motor, registra os scripts dos sites ativados
+Service worker: cria e fecha o motor, confere o acesso aos sites
 
 Motor: fonte -> ajustes -> tracking (opcional) -> saída
 ```
@@ -35,7 +35,7 @@ Motor: fonte -> ajustes -> tracking (opcional) -> saída
 
 **A câmera é uma adaptação da página, não um dispositivo do sistema.** Um script troca duas funções de `navigator.mediaDevices`. Só responde a pedidos que citam o id da câmera virtual; os outros seguem para o navegador sem alteração. O nome identifica a extensão.
 
-**Parar não encerra o track.** Se encerrasse, o site poderia abrir a webcam sozinho. O site recebe o quadro "Câmera parada". A captura de tela termina na hora. A webcam só continua se um preview estiver visível. Desativar o último site também para a câmera.
+**Parar não encerra o track.** Se encerrasse, o site poderia abrir a webcam sozinho. O site recebe o quadro "Câmera parada". A captura de tela termina na hora. A webcam só continua se um preview estiver visível. Tirar o acesso da extensão a todos os sites também para a câmera.
 
 **Ids com prefixo fixo.** Se a extensão não responder, um id salvo ainda é reconhecido e o pedido falha. Sem isso, o navegador trataria o id como sugestão e abriria a webcam.
 
@@ -45,27 +45,25 @@ Motor: fonte -> ajustes -> tracking (opcional) -> saída
 
 **WebCodecs só pelo `VideoFrame`.** O WebRTC já codifica.
 
-**Qualquer site, um por vez.** O Chrome é o único registro dos sites ativados. `src/shared/sites.ts` só guarda nomes e atalhos: um site fora dali funciona igual. Os scripts também entram nos frames desses sites, porque algumas chamadas rodam dentro de um.
+**Todos os sites, sem lista.** O manifesto declara os scripts para todo endereço `https://`, inclusive em frames, porque algumas chamadas rodam dentro de um. A primeira versão pedia acesso site por site; a troca foi decisão do usuário, para a câmera aparecer sozinha. O custo é um aviso de acesso amplo na instalação e uma análise mais rigorosa na Chrome Web Store. Em troca, o controle passa a ser a permissão de câmera: sem ela, o site não vê a câmera nem recebe o id. Os scripts são pequenos (cerca de 9 kB) e não carregam o Zod, que fica no motor. `src/shared/sites.ts` só guarda nomes para a interface.
 
 ## Permissões
 
-| Permissão               | Motivo                                                                                       |
-| ----------------------- | -------------------------------------------------------------------------------------------- |
-| `storage`               | Configurações, tema e um identificador local usado para gerar o id da câmera                 |
-| `offscreen`             | Motor                                                                                        |
-| `scripting`             | Registrar os scripts só nos sites ativados                                                   |
-| `sidePanel`             | Controles durante a chamada                                                                  |
-| `https://*/*`, opcional | Permite pedir qualquer site. Nada é concedido na instalação: o usuário ativa um site por vez |
-
-`http://localhost/*` existe apenas nos builds de desenvolvimento e de testes.
+| Permissão            | Motivo                                                                       |
+| -------------------- | ---------------------------------------------------------------------------- |
+| `storage`            | Configurações, tema e um identificador local usado para gerar o id da câmera |
+| `offscreen`          | Motor                                                                        |
+| `sidePanel`          | Controles durante a chamada                                                  |
+| `https://*/*`        | Oferecer a câmera em qualquer site, automaticamente                          |
+| `http://localhost/*` | Páginas em desenvolvimento e a página de testes                              |
 
 ## Segurança
 
 A página é tratada como não confiável. Ela só pode pedir um stream, negociar a conexão, mudar o tamanho e fechar.
 
-- `page-bridge` roda isolado da página e confere a permissão de câmera do site antes de abrir. Se ela for bloqueada durante o uso, corta o vídeo.
-- O motor confere a origem de cada conexão. Comandos do estúdio só são aceitos de páginas da extensão.
-- O service worker confere o acesso ao site a cada pedido e informa ao motor a lista atual. Desativar um site corta o vídeo na hora.
+- `page-bridge` roda isolado da página e exige que o site já tenha permissão de câmera, tanto para informar o id quanto para abrir. Se ela for bloqueada durante o uso, corta o vídeo.
+- O motor confere a origem de cada conexão e valida cada pedido com Zod. Comandos do estúdio só são aceitos de páginas da extensão.
+- O service worker confere o acesso ao site a cada pedido e informa ao motor a lista atual. Limitar os sites da extensão no Chrome corta o vídeo na hora.
 - No máximo quatro consumidores ao mesmo tempo.
 - Um script da própria página consegue perceber que a câmera é uma extensão. Isso é intencional: ela não se apresenta como dispositivo do sistema.
 

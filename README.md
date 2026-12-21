@@ -1,6 +1,6 @@
 # Virtual Camera Studio
 
-Extensão do Chrome que oferece uma câmera virtual em sites de videochamada, como Google Meet, Microsoft Teams, Zoom, Discord, Slack e WhatsApp, no espírito da OBS Virtual Camera. Você escolhe o que a câmera mostra, confere no preview e seleciona a câmera no site. O vídeo é processado no seu computador e nada é enviado a servidores da extensão, que não existem.
+Extensão do Chrome que oferece uma câmera virtual em qualquer site que use câmera, como Google Meet, Microsoft Teams e Zoom, no espírito da OBS Virtual Camera. Você escolhe o que a câmera mostra, confere no preview e seleciona a câmera no site. O vídeo é processado no seu computador e nada é enviado a servidores da extensão, que não existem.
 
 ## O que faz
 
@@ -31,10 +31,9 @@ Depois de um novo build, clique em recarregar na extensão e recarregue as abas 
 ## Usar em uma chamada
 
 1. Clique no ícone da extensão. O Side Panel abre. **Abrir estúdio** mostra todos os controles.
-2. Em **Sites**, ative o site da chamada e aceite o pedido do Chrome. Para um site fora da lista, cole o endereço. Recarregue as abas já abertas.
-3. Escolha uma fonte. Para a webcam, dê a permissão na página do estúdio.
-4. Clique em **Iniciar câmera**.
-5. Nas configurações de vídeo do site, escolha **Virtual Camera Studio (extension)**.
+2. Escolha uma fonte. Para a webcam, dê a permissão na página do estúdio.
+3. Clique em **Iniciar câmera**.
+4. Permita a câmera no site, como em qualquer chamada. Nas configurações de vídeo do site, escolha **Virtual Camera Studio (extension)**.
 
 O Meet e outros sites espelham só o seu próprio preview, como em qualquer webcam. Os outros veem a imagem do lado certo.
 
@@ -44,8 +43,9 @@ O Meet e outros sites espelham só o seu próprio preview, como em qualquer webc
 
 - A webcam só fica ligada enquanto a imagem aparece no preview ou num site.
 - A captura de tela termina quando você para a câmera. Para mostrar de novo, escolha a tela outra vez.
-- A extensão só acessa os sites que você ativa, um por vez. **Sites** desativa.
-- Um site só recebe vídeo quando seleciona esta câmera e tem permissão de câmera no Chrome.
+- A extensão roda em todos os sites `https://` para a câmera aparecer sozinha. Ela só altera as funções de câmera da página e não lê o conteúdo.
+- Um site sem permissão de câmera no Chrome não vê esta câmera. Com permissão, só recebe vídeo se a selecionar.
+- Para limitar os sites, abra os detalhes da extensão em `chrome://extensions` e mude **Acesso ao site**.
 
 ## Limitações
 
@@ -60,7 +60,7 @@ O Meet e outros sites espelham só o seu próprio preview, como em qualquer webc
 
 | Problema                     | Solução                                                                                    |
 | ---------------------------- | ------------------------------------------------------------------------------------------ |
-| A câmera não aparece no site | Confirme em **Sites** que ele está ativado e recarregue a aba                              |
+| A câmera não aparece no site | Permita a câmera no site. Se a aba já estava aberta ao instalar ou atualizar, recarregue-a |
 | "A imagem congelou"          | Desligue e ligue a câmera no site, ou selecione-a de novo                                  |
 | Webcam em uso                | Feche o outro app e clique em **Tentar de novo**                                           |
 | Webcam bloqueada no macOS    | Ajustes do Sistema, Privacidade e Segurança, Câmera, permita o Chrome e reabra-o           |

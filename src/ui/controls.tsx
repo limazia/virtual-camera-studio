@@ -1,31 +1,20 @@
-import { FlipVertical2, Pause, Play, Repeat, RotateCcw, Video, VideoOff } from 'lucide-react';
+import { Video, VideoOff } from 'lucide-react';
 import type { EngineState } from '../messaging/studio-protocol';
 import { siteName } from '../shared/sites';
 import { cn } from './cn';
 import { type EngineView, engine } from './engine-store';
-import { type SiteAccess, useStruggling } from './hooks';
+import { useLimitedAccess, useStruggling } from './hooks';
 import { problemNotice } from './messages';
 import { Button } from './primitives/button';
 
 export function StartButton({
   state,
-  access,
-  onSites,
   className,
 }: {
   state: EngineState | null;
-  access: SiteAccess;
-  onSites: () => void;
   className?: string;
 }) {
   const running = state?.running ?? false;
-  if (access.origins?.length === 0 && !running) {
-    return (
-      <Button variant="primary" className={className} onClick={onSites}>
-        Ativar em um site
-      </Button>
-    );
-  }
   const Icon = running ? VideoOff : Video;
   return (
     <Button
@@ -36,49 +25,6 @@ export function StartButton({
     >
       <Icon aria-hidden />
       {running ? 'Parar câmera' : 'Iniciar câmera'}
-    </Button>
-  );
-}
-
-export function PlaybackBar({ state }: { state: EngineState | null }) {
-  const playback = state?.playback;
-  if (!playback) return null;
-  const { playing, loop } = playback;
-  const Icon = playing ? Pause : Play;
-  return (
-    <>
-      <Button onClick={() => engine.send({ type: 'playback', action: playing ? 'pause' : 'play' })}>
-        <Icon aria-hidden />
-        {playing ? 'Pausar' : 'Reproduzir'}
-      </Button>
-      <Button
-        size="icon"
-        aria-label="Reiniciar vídeo"
-        onClick={() => engine.send({ type: 'playback', action: 'restart' })}
-      >
-        <RotateCcw aria-hidden />
-      </Button>
-      <Button
-        aria-pressed={loop}
-        onClick={() => engine.send({ type: 'playback', action: loop ? 'loop-off' : 'loop-on' })}
-      >
-        <Repeat aria-hidden />
-        Repetir
-      </Button>
-    </>
-  );
-}
-
-export function MirrorButton({ state }: { state: EngineState | null }) {
-  const mirror = state?.settings.mirror ?? false;
-  return (
-    <Button
-      aria-pressed={mirror}
-      disabled={!state}
-      onClick={() => engine.setSettings({ mirror: !mirror })}
-    >
-      <FlipVertical2 aria-hidden />
-      Espelhar
     </Button>
   );
 }
@@ -124,6 +70,7 @@ export function Notices({
   messages: (string | null)[];
 }) {
   const struggling = useStruggling(state);
+  const access = useLimitedAccess();
   const all = [
     ...messages,
     lostSite
@@ -137,12 +84,20 @@ export function Notices({
       : null,
   ].filter((message) => message !== null);
   return (
-    <div role="status" className="flex flex-col gap-2 empty:hidden">
-      {all.map((message) => (
-        <p key={message} className="max-w-[75ch] rounded-md bg-accent px-3 py-2">
-          {message}
-        </p>
-      ))}
-    </div>
+    <>
+      <div role="status" className="flex flex-col gap-2 empty:hidden">
+        {all.map((message) => (
+          <p key={message} className="max-w-[75ch] rounded-md bg-accent px-3 py-2">
+            {message}
+          </p>
+        ))}
+      </div>
+      {access.limited && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-accent px-3 py-2">
+          <p>O Chrome limitou esta extensão a alguns sites.</p>
+          <Button onClick={access.allow}>Permitir em todos</Button>
+        </div>
+      )}
+    </>
   );
 }

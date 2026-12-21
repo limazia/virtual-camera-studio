@@ -11,14 +11,20 @@ import {
 import type { StudioErrorCode } from '../shared/errors';
 import type { SourceKind } from '../shared/source';
 
-export const SOURCES: { kind: SourceKind; name: string; icon: LucideIcon }[] = [
+export const SOURCES: {
+  kind: SourceKind;
+  name: string;
+  /** Fits under the icon in the studio. */
+  short?: string;
+  icon: LucideIcon;
+}[] = [
   { kind: 'webcam', name: 'Webcam', icon: Webcam },
   { kind: 'video', name: 'Vídeo', icon: Film },
   { kind: 'image', name: 'Imagem', icon: Image },
   { kind: 'screen', name: 'Tela', icon: Monitor },
   { kind: 'window', name: 'Janela', icon: AppWindow },
-  { kind: 'text', name: 'Quadro de texto', icon: Type },
-  { kind: 'pattern', name: 'Padrão de teste', icon: Clapperboard },
+  { kind: 'text', name: 'Quadro de texto', short: 'Texto', icon: Type },
+  { kind: 'pattern', name: 'Padrão de teste', short: 'Teste', icon: Clapperboard },
 ];
 
 /** Left in the studio's address by the side panel, where Chrome shows no camera prompt. */

@@ -24,14 +24,16 @@ export function requestsVirtualCamera(
   return typeof id === 'string' && id.startsWith(VIRTUAL_ID_PREFIX);
 }
 
-/** Follows the browser's rule: names stay hidden until the site gets camera access. */
+/**
+ * Follows the browser's rule: names stay hidden until the site gets camera access. A one-time
+ * grant can already read as `prompt` while the names are still visible.
+ */
 export function shouldListVirtual(
   devices: readonly Pick<MediaDeviceInfo, 'kind' | 'label'>[],
   permission: PermissionState,
 ): boolean {
-  if (permission === 'denied') return false;
-  const cameras = devices.filter((device) => device.kind === 'videoinput');
-  return cameras.length === 0 || cameras.some((camera) => camera.label !== '');
+  if (permission !== 'prompt') return permission === 'granted';
+  return devices.some(({ kind, label }) => kind === 'videoinput' && label !== '');
 }
 
 const amount = (value: ConstrainULong | undefined): number | undefined => {

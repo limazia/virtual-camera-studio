@@ -13,3 +13,6 @@ export const isPageLink = (data: unknown): data is PageLinkMessage =>
   data.source === PAGE_LINK &&
   'kind' in data &&
   (data.kind === 'describe' || data.kind === 'consume');
+
+/** Name of the bridge's connection to the engine. */
+export const CONSUMER_PORT = 'consumer';

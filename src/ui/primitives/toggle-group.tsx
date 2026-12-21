@@ -19,7 +19,7 @@ export function ToggleGroupItem({ className, ...props }: ComponentProps<typeof R
   return (
     <RadioGroup.Item
       className={cn(
-        'focus-ring min-h-11 cursor-pointer rounded-sm text-muted-foreground tabular-nums data-[state=checked]:bg-card data-[state=checked]:font-semibold data-[state=checked]:text-foreground data-[state=checked]:ring-1 data-[state=checked]:ring-input',
+        'focus-ring min-h-11 cursor-pointer rounded-sm text-sm text-muted-foreground tabular-nums data-[state=checked]:bg-card data-[state=checked]:font-semibold data-[state=checked]:text-foreground data-[state=checked]:ring-1 data-[state=checked]:ring-input',
         className,
       )}
       {...props}

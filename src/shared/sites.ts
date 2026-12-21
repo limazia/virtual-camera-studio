@@ -1,24 +1,13 @@
-export interface KnownSite {
-  name: string;
-  /** Match patterns, as the browser asks the user for them. */
-  origins: string[];
-}
-
-/** Shortcuts in the interface. Any other site works too, once the user activates it. */
-export const KNOWN_SITES: KnownSite[] = [
-  { name: 'Google Meet', origins: ['https://meet.google.com/*'] },
-  {
-    name: 'Microsoft Teams',
-    origins: [
-      'https://teams.microsoft.com/*',
-      'https://teams.cloud.microsoft/*',
-      'https://teams.live.com/*',
-    ],
-  },
-  { name: 'Zoom', origins: ['https://*.zoom.us/*'] },
-  { name: 'Discord', origins: ['https://discord.com/*'] },
-  { name: 'Slack', origins: ['https://app.slack.com/*'] },
-  { name: 'WhatsApp', origins: ['https://web.whatsapp.com/*'] },
+/** Names people know. Every other site is shown by its address. */
+const NAMES: [pattern: string, name: string][] = [
+  ['https://meet.google.com/*', 'Google Meet'],
+  ['https://teams.microsoft.com/*', 'Microsoft Teams'],
+  ['https://teams.cloud.microsoft/*', 'Microsoft Teams'],
+  ['https://teams.live.com/*', 'Microsoft Teams'],
+  ['https://*.zoom.us/*', 'Zoom'],
+  ['https://discord.com/*', 'Discord'],
+  ['https://app.slack.com/*', 'Slack'],
+  ['https://web.whatsapp.com/*', 'WhatsApp'],
 ];
 
 const PATTERN = /^(https?|\*):\/\/(\*|(?:\*\.)?[^/*]+)\/\*$/;
@@ -38,47 +27,11 @@ export function matches(pattern: string, origin: string): boolean {
 export const isAllowed = (patterns: readonly string[], origin: string | undefined): boolean =>
   origin !== undefined && patterns.some((pattern) => matches(pattern, origin));
 
-const hostOf = (address: string) => address.replace(/^[^/]*\/\/(\*\.)?/, '').replace(/\/.*$/, '');
-
-/** Accepts an origin or a match pattern. */
-export function siteName(address: string): string {
-  const known = KNOWN_SITES.find(
-    ({ origins }) => origins.includes(address) || isAllowed(origins, address),
-  );
-  if (known) return known.name;
-  const host = hostOf(address);
-  return host === '*' || host === '<all_urls>' ? 'Todos os sites' : host;
-}
-
-/** The match pattern of an address typed or pasted by the user. Null when it is not a safe site. */
-export function toPattern(address: string): string | null {
-  const text = address.trim();
-  const url =
-    /^[a-z][a-z0-9+.-]*:/i.test(text) && !/^[^/]+:\d+(\/|$)/.test(text) ? text : `https://${text}`;
-  if (!URL.canParse(url)) return null;
-  const { protocol, hostname } = new URL(url);
-  return protocol === 'https:' && hostname.includes('.') && !hostname.includes('*')
-    ? `https://${hostname}/*`
-    : null;
-}
+export const siteName = (origin: string): string =>
+  NAMES.find(([pattern]) => matches(pattern, origin))?.[1] ?? origin.replace(/^\w+:\/\//, '');
 
 /** Short text for one or more origins, without repeating a name. */
 export function siteNames(origins: readonly string[]): string {
   const names = [...new Set(origins.map(siteName))];
   return names.length === 1 ? (names[0] ?? '') : `${names.length} sites`;
-}
-
-export interface ActiveSite {
-  name: string;
-  origins: string[];
-}
-
-/** Groups what the browser granted by the name the user sees. */
-export function activeSites(patterns: readonly string[]): ActiveSite[] {
-  const groups = new Map<string, string[]>();
-  for (const pattern of patterns) {
-    const name = siteName(pattern);
-    groups.set(name, [...(groups.get(name) ?? []), pattern]);
-  }
-  return [...groups].map(([name, origins]) => ({ name, origins }));
 }

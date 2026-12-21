@@ -1,6 +1,6 @@
 import { browser } from 'wxt/browser';
 import { Engine } from '@/src/engine/engine';
-import { setSitesSchema } from '@/src/messaging/background-client';
+import { setSitesSchema } from '@/src/messaging/background-protocol';
 import { FILE_CHANNEL } from '@/src/messaging/studio-protocol';
 import { parseSavedState } from '@/src/shared/saved-state';
 import type { FileSource } from '@/src/shared/source';

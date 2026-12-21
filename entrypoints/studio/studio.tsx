@@ -1,10 +1,9 @@
-import { useState } from 'react';
-import { Notices, PlaybackBar, StartButton, Stats } from '@/src/ui/controls';
-import { useEngine, useHash, useSiteAccess } from '@/src/ui/hooks';
+import { Notices, StartButton, Stats } from '@/src/ui/controls';
+import { useEngine, useHash } from '@/src/ui/hooks';
 import { Inspector } from '@/src/ui/inspector';
 import { SOURCES, WEBCAM_REQUEST } from '@/src/ui/messages';
 import { SettingsDialog } from '@/src/ui/settings-dialog';
-import { SitesDialog } from '@/src/ui/sites-dialog';
+import { SourceControls } from '@/src/ui/source-controls';
 import { Stage } from '@/src/ui/stage';
 import { ThemeButton } from '@/src/ui/theme-button';
 import { useSourceActions } from '@/src/ui/use-source-actions';
@@ -12,76 +11,82 @@ import { useTheme } from '@/src/ui/use-theme';
 
 const PREVIEW_WIDTH = 1280;
 
+/**
+ * The adjustments sit beside the preview, so their effect is always in view. On a phone-sized
+ * page the preview sticks to the top for the same reason.
+ */
 export function Studio() {
   const view = useEngine();
   const { state } = view;
-  const access = useSiteAccess();
-  const [sitesOpen, setSitesOpen] = useState(false);
   const sources = useSourceActions(state);
   const { theme, dark, choose } = useTheme();
   const webcamAsked = useHash() === WEBCAM_REQUEST && sources.webcams.length === 0;
 
   return (
     <div className="grid min-h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr]">
-      <header className="flex items-center gap-3 border-b bg-card px-4 py-2">
+      <header className="flex items-center gap-1 border-b bg-card py-2 pr-2 pl-4">
         <h1 className="mr-auto text-lg font-semibold">Virtual Camera Studio</h1>
-        <SitesDialog access={access} open={sitesOpen} onOpenChange={setSitesOpen} />
         <ThemeButton dark={dark} onChoose={choose} />
         <SettingsDialog theme={theme} onTheme={choose} />
       </header>
-      <div className="flex flex-col max-md:[reading-flow:flex-visual] md:grid md:grid-cols-[200px_minmax(0,1fr)] xl:grid-cols-[224px_minmax(0,1fr)_304px]">
+      <div className="flex flex-col max-sm:[reading-flow:flex-visual] sm:grid sm:grid-cols-[88px_minmax(0,1fr)] sm:content-start wide:grid-cols-[88px_minmax(0,1fr)_312px] wide:content-stretch">
         <nav
           aria-label="Fontes"
-          className="flex flex-col gap-2 bg-card p-4 max-md:order-1 max-md:border-t md:border-r"
+          className="grid content-start gap-1 bg-card p-2 max-sm:order-1 max-sm:grid-cols-4 max-sm:border-t sm:border-r"
         >
-          <h2 className="font-semibold">Fonte</h2>
-          <div className="grid gap-1 max-md:grid-cols-2">
-            {SOURCES.map(({ kind, name, icon: Icon }) => (
-              <button
-                key={kind}
-                type="button"
-                data-source={kind}
-                aria-pressed={state?.source?.kind === kind}
-                aria-busy={state?.opening === kind}
-                disabled={!state}
-                onClick={() => sources.choose(kind)}
-                className="focus-ring flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-md px-3 text-left disabled:cursor-default disabled:opacity-50 can-hover:hover:bg-accent aria-pressed:bg-accent aria-pressed:font-semibold"
-              >
-                <Icon aria-hidden className="size-[18px] shrink-0" />
-                {name}
-              </button>
-            ))}
-          </div>
+          {SOURCES.map(({ kind, name, short, icon: Icon }) => (
+            <button
+              key={kind}
+              type="button"
+              data-source={kind}
+              title={short && name}
+              aria-label={short && name}
+              aria-pressed={state?.source?.kind === kind}
+              aria-busy={state?.opening === kind}
+              disabled={!state}
+              onClick={() => sources.choose(kind)}
+              className="focus-ring flex min-h-15 cursor-pointer flex-col items-center justify-center gap-1 rounded-md text-sm text-muted-foreground disabled:cursor-default disabled:opacity-50 can-hover:hover:bg-accent aria-pressed:bg-accent aria-pressed:font-semibold aria-pressed:text-foreground"
+            >
+              <Icon aria-hidden className="size-[18px] shrink-0" />
+              {short ?? name}
+            </button>
+          ))}
           {sources.inputs}
         </nav>
-        <main className="flex min-w-0 flex-col gap-4 p-4 md:p-6">
-          <Stage view={view} previewWidth={PREVIEW_WIDTH} onChoose={sources.choose} />
-          <div className="flex flex-wrap items-center gap-2">
-            <PlaybackBar state={state} />
-            <StartButton
-              state={state}
-              access={access}
-              onSites={() => setSitesOpen(true)}
-              className="ml-auto max-md:ml-0 max-md:w-full"
-            />
-          </div>
-          <Notices
+        <main className="flex min-w-0 flex-col gap-3 max-sm:contents sm:p-4 wide:p-6">
+          <Stage
             view={view}
-            messages={[
-              access.notice,
-              sources.notice,
-              webcamAsked ? 'Para usar a webcam, clique em Webcam e permita o acesso.' : null,
-            ]}
+            previewWidth={PREVIEW_WIDTH}
+            onChoose={sources.choose}
+            className="max-sm:sticky max-sm:top-0 max-sm:z-10 max-sm:rounded-none max-sm:border-x-0 max-sm:border-t-0"
           />
-          <Stats state={state} />
+          <div className="flex flex-col gap-3 max-sm:p-4">
+            <div className="flex flex-wrap items-start gap-2">
+              {state && (
+                <SourceControls
+                  state={state}
+                  webcams={sources.webcams}
+                  onWebcam={sources.chooseWebcam}
+                  onChoose={sources.choose}
+                />
+              )}
+              <StartButton state={state} className="max-sm:w-full" />
+            </div>
+            <Notices
+              view={view}
+              messages={[
+                sources.notice,
+                webcamAsked ? 'Para usar a webcam, clique em Webcam e permita o acesso.' : null,
+              ]}
+            />
+            <Stats state={state} />
+          </div>
         </main>
         <aside
           aria-label="Ajustes"
-          className="flex flex-col gap-6 bg-card p-4 max-md:order-2 max-xl:border-t md:max-xl:col-span-2 md:max-xl:grid md:max-xl:grid-cols-2 xl:border-l"
+          className="flex flex-col gap-3 bg-card px-4 pt-2 pb-4 max-wide:border-t max-sm:order-2 sm:max-wide:col-span-2 sm:max-wide:grid sm:max-wide:grid-cols-2 sm:max-wide:gap-8 wide:border-l"
         >
-          {state && (
-            <Inspector state={state} webcams={sources.webcams} onWebcam={sources.chooseWebcam} />
-          )}
+          {state && <Inspector settings={state.settings} />}
         </aside>
       </div>
     </div>

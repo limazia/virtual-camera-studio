@@ -24,7 +24,7 @@ npx playwright install chromium
 
 Para testar em outra versão do Chromium, passe o executável em `CHROMIUM_PATH`.
 
-A página de testes lista as câmeras, abre a virtual e mostra FPS, resolução e atraso. O atraso é lido de um código de tempo desenhado pela fonte **Padrão de teste**, sem espelhar nem girar. Ela só funciona nos builds de desenvolvimento e de testes: o de produção não acessa `localhost`.
+A página de testes lista as câmeras, abre a virtual e mostra FPS, resolução e atraso. O atraso é lido de um código de tempo desenhado pela fonte **Padrão de teste**, sem espelhar nem girar.
 
 ## Regras
 

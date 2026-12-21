@@ -161,9 +161,11 @@ describe('enumerateDevices', () => {
     expect(await list()).toEqual(['']);
   });
 
-  it('is available without a physical camera unless the site is blocked', async () => {
-    ctx = setup({ permission: 'prompt', devices: [] });
+  it('is available without a physical camera only where the site is allowed', async () => {
+    ctx = setup({ permission: 'granted', devices: [] });
     expect(await list()).toHaveLength(1);
+    ctx = setup({ permission: 'prompt', devices: [] });
+    expect(await list()).toHaveLength(0);
     ctx = setup({ permission: 'denied', devices: [] });
     expect(await list()).toHaveLength(0);
   });
