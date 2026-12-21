@@ -15,11 +15,10 @@ export const ensureEngine = () => request('ensure-engine');
 export const syncSites = () => request('sync-sites');
 export const closeEngine = () => request('close-engine');
 
-export const revokeSiteSchema = z.object({
+/** Tells the engine which sites may use the camera now. */
+export const setSitesSchema = z.object({
   target: z.literal('engine'),
-  type: z.literal('revoke-site'),
-  match: z.string(),
-  /** Another site can still use the camera. */
-  othersLeft: z.boolean(),
+  type: z.literal('set-sites'),
+  origins: z.array(z.string()),
 });
-export type RevokeSite = z.infer<typeof revokeSiteSchema>;
+export type SetSites = z.infer<typeof setSitesSchema>;

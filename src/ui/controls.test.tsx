@@ -12,11 +12,12 @@ const label = (running: boolean) =>
   renderToStaticMarkup(
     <StartButton
       state={{ running, source: { kind: 'screen' } } as EngineState}
-      access={{ meet: false, any: false, notice: null, change: async () => {} }}
+      access={{ origins: [], notice: null, change: async () => {} }}
+      onSites={() => {}}
     />,
   );
 
 it('always offers to stop a running camera, even without site access', () => {
   expect(label(true)).toContain('Parar câmera');
-  expect(label(false)).toContain('Ativar no Meet');
+  expect(label(false)).toContain('Ativar em um site');
 });

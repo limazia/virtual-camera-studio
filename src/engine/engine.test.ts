@@ -7,7 +7,6 @@ import {
   type StudioEvent,
 } from '../messaging/studio-protocol';
 import { DEFAULT_SETTINGS } from '../shared/settings';
-import { MEET } from '../shared/sites';
 import type { SourceHandle } from '../sources/handle';
 import { Engine } from './engine';
 
@@ -32,12 +31,16 @@ let engine: Engine;
 beforeEach(async () => {
   handle.close.mockClear();
   handle.adapt.mockClear();
-  engine = new Engine(ORIGIN, {
-    version: 1,
-    settings: DEFAULT_SETTINGS,
-    source: null,
-    webcam: null,
-  });
+  engine = new Engine(
+    ORIGIN,
+    {
+      version: 1,
+      settings: DEFAULT_SETTINGS,
+      source: null,
+      webcam: null,
+    },
+    ['https://meet.google.com/*', 'https://teams.microsoft.com/*'],
+  );
   engine.connect({
     name: STUDIO_PORT,
     sender: { origin: ORIGIN },
@@ -64,9 +67,9 @@ describe('Engine', () => {
   });
 
   it('stops when the last site is deactivated', () => {
-    engine.revoke(MEET.match, true);
+    engine.setSites(['https://teams.microsoft.com/*']);
     expect(state.running).toBe(true);
-    engine.revoke(MEET.match, false);
+    engine.setSites([]);
     expect(state.running).toBe(false);
     expect(handle.close).toHaveBeenCalledOnce();
   });

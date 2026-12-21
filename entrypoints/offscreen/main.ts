@@ -1,26 +1,32 @@
 import { browser } from 'wxt/browser';
 import { Engine } from '@/src/engine/engine';
-import { revokeSiteSchema } from '@/src/messaging/background-client';
+import { setSitesSchema } from '@/src/messaging/background-client';
 import { FILE_CHANNEL } from '@/src/messaging/studio-protocol';
 import { parseSavedState } from '@/src/shared/saved-state';
 import type { FileSource } from '@/src/shared/source';
 
-const readSavedState = () => {
+interface EngineSeed {
+  saved: unknown;
+  sites: string[];
+}
+
+const readSeed = (): EngineSeed => {
   try {
-    return parseSavedState(JSON.parse(decodeURIComponent(location.hash.slice(1))));
+    return JSON.parse(decodeURIComponent(location.hash.slice(1)));
   } catch {
-    return parseSavedState(undefined);
+    return { saved: undefined, sites: [] };
   }
 };
 
-const engine = new Engine(location.origin, readSavedState());
+const { saved, sites } = readSeed();
+const engine = new Engine(location.origin, parseSavedState(saved), sites);
 new BroadcastChannel(FILE_CHANNEL).onmessage = ({ data }: MessageEvent<FileSource>) => {
   if (data.file instanceof File) engine.openFile(data);
 };
 browser.runtime.onMessage.addListener((message, sender) => {
-  const request = revokeSiteSchema.safeParse(message);
+  const request = setSitesSchema.safeParse(message);
   if (request.success && sender.id === browser.runtime.id && !sender.tab) {
-    engine.revoke(request.data.match, request.data.othersLeft);
+    engine.setSites(request.data.origins);
   }
 });
 browser.runtime.onConnect.addListener((port) => engine.connect(port));

@@ -290,7 +290,7 @@ test('tells the user when a crash froze the site, until the site is back', async
   await expect.poll(() => picture(site)).toBe('pattern');
   await worker.evaluate(() => chrome.offscreen.closeDocument());
   await studio.bringToFront();
-  const notice = studio.getByText('A imagem no Meet congelou');
+  const notice = studio.getByText('localhost:4599: a imagem congelou');
   await expect(notice).toBeVisible();
   await startCamera(studio);
   await expect(notice).toBeVisible();

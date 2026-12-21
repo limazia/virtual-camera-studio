@@ -3,7 +3,6 @@ import { browser } from 'wxt/browser';
 import { syncSites } from '../messaging/background-client';
 import { openEngineChannel } from '../messaging/engine-channel';
 import type { EngineState } from '../messaging/studio-protocol';
-import { MEET, SITES } from '../shared/sites';
 import { receiveCamera } from '../transport/receiver';
 import { engine } from './engine-store';
 
@@ -68,27 +67,19 @@ export function usePreview(generation: number, width: number) {
   return { ref, status, retry: () => setAttempt((count) => count + 1) };
 }
 
-const MEET_ORIGIN = { origins: [MEET.match] };
-
 export interface SiteAccess {
-  /** Null while unknown. */
-  meet: boolean | null;
-  /** At least one site can use the camera. */
-  any: boolean | null;
+  /** Match patterns the user activated. Null while unknown. */
+  origins: string[] | null;
   notice: string | null;
-  change: (activate: boolean) => Promise<void>;
+  change: (name: string, origins: string[], activate: boolean) => Promise<void>;
 }
 
 export function useSiteAccess(): SiteAccess {
-  const [allowed, setAllowed] = useState<string[] | null>(null);
+  const [origins, setOrigins] = useState<string[] | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const read = useCallback(async () => {
-    const matches = SITES.map(({ match }) => match);
-    const answers = await Promise.all(
-      matches.map((match) => browser.permissions.contains({ origins: [match] })),
-    );
-    setAllowed(matches.filter((_, i) => answers[i]));
+    setOrigins((await browser.permissions.getAll()).origins ?? []);
   }, []);
 
   useEffect(() => {
@@ -102,30 +93,26 @@ export function useSiteAccess(): SiteAccess {
     };
   }, [read]);
 
-  const change = async (activate: boolean) => {
-    // The request must be the first await, or Chrome drops the user gesture.
-    const changed = activate
-      ? await browser.permissions.request(MEET_ORIGIN)
-      : await browser.permissions.remove(MEET_ORIGIN);
-    if (!changed) return;
-    if (!(await syncSites())) {
-      setNotice('O Chrome não aplicou a mudança. Recarregue a extensão e tente de novo.');
-    } else {
+  const change = async (name: string, sites: string[], activate: boolean) => {
+    try {
+      // The request must be the first await, or Chrome drops the user gesture.
+      const changed = activate
+        ? await browser.permissions.request({ origins: sites })
+        : await browser.permissions.remove({ origins: sites });
+      if (!changed) return;
+      if (!(await syncSites())) throw new Error('The site scripts were not registered');
       setNotice(
         activate
-          ? 'Meet ativado. Recarregue as abas do Meet que já estavam abertas.'
-          : 'Meet desativado. Recarregue as abas do Meet. Ele pode voltar a usar sua webcam.',
+          ? `${name}: ativado. Recarregue as abas que já estavam abertas.`
+          : `${name}: desativado. Recarregue as abas abertas. O site pode voltar a usar sua webcam.`,
       );
+    } catch {
+      setNotice('O Chrome não aplicou a mudança. Recarregue a extensão e tente de novo.');
     }
     await read();
   };
 
-  return {
-    meet: allowed?.includes(MEET.match) ?? null,
-    any: allowed && allowed.length > 0,
-    notice,
-    change,
-  };
+  return { origins, notice, change };
 }
 
 /** Webcams this extension may already use. Empty until the user allows access. */

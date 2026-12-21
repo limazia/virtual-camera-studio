@@ -1,6 +1,6 @@
 import { browser } from 'wxt/browser';
-import { backgroundRequestSchema, type RevokeSite } from '@/src/messaging/background-client';
-import { SITES, siteOf } from '@/src/shared/sites';
+import { backgroundRequestSchema, type SetSites } from '@/src/messaging/background-client';
+import { isAllowed } from '@/src/shared/sites';
 import { loadSavedState } from '@/src/storage/saved-state';
 
 export default defineBackground(() => {
@@ -11,14 +11,17 @@ export default defineBackground(() => {
     return contexts.length > 0;
   };
 
+  /** The browser is the only record of which sites the user activated. */
+  const activatedSites = async () => (await browser.permissions.getAll()).origins ?? [];
+
   /** Concurrent callers share one creation: Chrome allows a single offscreen document. */
   const ensureEngine = () => {
     engineReady ??= (async () => {
       if (await engineExists()) return;
       // The engine has no access to storage, so it receives the saved state in its address.
-      const saved = encodeURIComponent(JSON.stringify(await loadSavedState()));
+      const seed = { saved: await loadSavedState(), sites: await activatedSites() };
       await browser.offscreen.createDocument({
-        url: `offscreen.html#${saved}`,
+        url: `offscreen.html#${encodeURIComponent(JSON.stringify(seed))}`,
         reasons: ['WEB_RTC', 'USER_MEDIA', 'DISPLAY_MEDIA'],
         justification: 'Processa a câmera virtual enquanto o estúdio está fechado.',
       });
@@ -30,34 +33,35 @@ export default defineBackground(() => {
 
   /** Site access is read each time, because the user can withdraw it while a page is open. */
   const ensureEngineFor = async (own: boolean, origin: string | undefined) => {
-    const site = siteOf(origin);
-    const allowed =
-      own || (site && (await browser.permissions.contains({ origins: [site.match] })));
+    const allowed = own || isAllowed(await activatedSites(), origin);
     if (!allowed) return false;
     await ensureEngine();
     return true;
   };
 
+  /** Keeps one pair of scripts, which run only in the sites the user activated. */
   const registerSites = async () => {
-    const registered = new Set(
-      (await browser.scripting.getRegisteredContentScripts()).map((script) => script.id),
-    );
-    for (const site of SITES) {
-      const allowed = await browser.permissions.contains({ origins: [site.match] });
-      const shared = { matches: [site.match], runAt: 'document_start' as const };
-      const scripts = [
-        { ...shared, id: `${site.id}-bridge`, js: ['page-bridge.js'], world: 'ISOLATED' as const },
-        { ...shared, id: `${site.id}-camera`, js: ['page-camera.js'], world: 'MAIN' as const },
-      ];
-      const missing = scripts.filter(({ id }) => !registered.has(id));
-      const present = scripts.filter(({ id }) => registered.has(id));
-      if (allowed && missing.length > 0) {
-        await browser.scripting.registerContentScripts(missing);
-      }
-      if (!allowed && present.length > 0) {
-        await browser.scripting.unregisterContentScripts({ ids: present.map(({ id }) => id) });
-      }
+    const matches = await activatedSites();
+    const present = await browser.scripting.getRegisteredContentScripts();
+    // Calls often run in a frame inside the site's page.
+    const shared = { matches, runAt: 'document_start' as const, allFrames: true };
+    const scripts = [
+      { ...shared, id: 'bridge', js: ['page-bridge.js'], world: 'ISOLATED' as const },
+      { ...shared, id: 'camera', js: ['page-camera.js'], world: 'MAIN' as const },
+    ];
+    const ids = scripts.map(({ id }) => id);
+    // Also clears the scripts registered by earlier versions.
+    const stale = present.filter(({ id }) => matches.length === 0 || !ids.includes(id));
+    if (stale.length > 0) {
+      await browser.scripting.unregisterContentScripts({ ids: stale.map(({ id }) => id) });
     }
+    if (matches.length === 0) return true;
+    const known = new Set(present.map(({ id }) => id));
+    const [current, missing] = [true, false].map((is) =>
+      scripts.filter(({ id }) => known.has(id) === is),
+    );
+    if (current?.length) await browser.scripting.updateContentScripts(current);
+    if (missing?.length) await browser.scripting.registerContentScripts(missing);
     return true;
   };
 
@@ -71,31 +75,23 @@ export default defineBackground(() => {
     return syncing;
   };
 
-  const revokeSites = async (matches: string[]) => {
+  const informEngine = async () => {
     if (!(await engineExists())) return;
-    const access = await Promise.all(
-      SITES.map(({ match }) => browser.permissions.contains({ origins: [match] })),
-    );
-    const othersLeft = access.includes(true);
-    for (const match of matches) {
-      await browser.runtime
-        .sendMessage({
-          target: 'engine',
-          type: 'revoke-site',
-          match,
-          othersLeft,
-        } satisfies RevokeSite)
-        .catch(() => {});
-    }
+    const origins = await activatedSites();
+    await browser.runtime
+      .sendMessage({ target: 'engine', type: 'set-sites', origins } satisfies SetSites)
+      .catch(() => {});
+  };
+
+  const onSitesChanged = () => {
+    void syncSites();
+    void informEngine();
   };
 
   browser.runtime.onInstalled.addListener(syncSites);
   browser.runtime.onStartup.addListener(syncSites);
-  browser.permissions.onAdded.addListener(syncSites);
-  browser.permissions.onRemoved.addListener(({ origins }) => {
-    void syncSites();
-    void revokeSites(origins ?? []);
-  });
+  browser.permissions.onAdded.addListener(onSitesChanged);
+  browser.permissions.onRemoved.addListener(onSitesChanged);
 
   void browser.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
 

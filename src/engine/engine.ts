@@ -15,7 +15,7 @@ import {
 import { MAX_CONSUMERS } from '../shared/constants';
 import type { SavedState } from '../shared/saved-state';
 import { type StudioSettings, toOutput } from '../shared/settings';
-import { isAllowedOrigin, SITES } from '../shared/sites';
+import { isAllowed } from '../shared/sites';
 import { type FileSource, summarize } from '../shared/source';
 import type { SourceHandle } from '../sources/handle';
 import { openSource } from '../sources/open';
@@ -26,6 +26,7 @@ import { Pipeline } from './pipeline';
 type Port = Browser.runtime.Port;
 interface Consumer {
   kind: 'site' | 'preview';
+  origin: string;
   sender?: CameraSender;
 }
 
@@ -44,6 +45,8 @@ export class Engine {
   constructor(
     private readonly extensionOrigin: string,
     { settings, source }: SavedState,
+    /** Match patterns of the sites the user activated. */
+    private allowed: readonly string[],
   ) {
     this.state = {
       running: false,
@@ -51,8 +54,8 @@ export class Engine {
       opening: null,
       sourceError: null,
       failedSwitch: null,
-      siteConsumers: 0,
-      siteLost: false,
+      sites: [],
+      lostSite: null,
       settings,
       output: toOutput(settings),
       playback: null,
@@ -85,22 +88,21 @@ export class Engine {
   connect(port: Port): void {
     const own = port.sender?.origin === this.extensionOrigin;
     if (port.name === STUDIO_PORT && own) this.connectStudio(port);
-    else if (port.name === CONSUMER_PORT && (own || isAllowedOrigin(port.sender?.origin))) {
+    else if (port.name === CONSUMER_PORT && (own || isAllowed(this.allowed, port.sender?.origin))) {
       this.connectConsumer(port, own ? 'preview' : 'site');
     } else port.disconnect();
   }
 
-  /** Stops feeding pages of a site the user has just deactivated. No site left stops the camera. */
-  revoke(match: string, othersLeft: boolean): void {
-    const site = SITES.find((candidate) => candidate.match === match);
-    if (!site) return;
+  /** Stops feeding pages of sites the user has deactivated. No site left stops the camera. */
+  setSites(allowed: readonly string[]): void {
+    this.allowed = allowed;
     for (const [port, consumer] of this.consumers) {
-      if (consumer.kind !== 'site' || !site.accepts(port.sender?.origin ?? '')) continue;
+      if (consumer.kind !== 'site' || isAllowed(allowed, consumer.origin)) continue;
       this.consumers.delete(port);
       consumer.sender?.close();
       port.disconnect();
     }
-    if (othersLeft) this.refresh();
+    if (allowed.length > 0) this.refresh();
     else this.stop();
   }
 
@@ -172,7 +174,8 @@ export class Engine {
       port.disconnect();
       return;
     }
-    const consumer: Consumer = { kind };
+    const origin = port.sender?.origin ?? '';
+    const consumer: Consumer = { kind, origin };
     this.consumers.set(port, consumer);
 
     const remove = () => {
@@ -182,7 +185,7 @@ export class Engine {
     };
     const fail = () => {
       emit({ type: 'error', code: 'connection-failed' });
-      if (kind === 'site') this.state = { ...this.state, siteLost: true };
+      if (kind === 'site') this.state = { ...this.state, lostSite: origin };
       remove();
       port.disconnect();
     };
@@ -197,14 +200,15 @@ export class Engine {
       else if (!consumer.sender) {
         const track = kind === 'preview' ? this.pipeline.previewTrack : this.pipeline.programTrack;
         consumer.sender = new CameraSender(track, this.state.output, request.data.size, emit, fail);
-        if (kind === 'site') this.state = { ...this.state, siteLost: false };
+        if (kind === 'site') this.state = { ...this.state, lostSite: null };
         this.refresh();
       }
     });
   }
 
   private refresh(): void {
-    this.state = { ...this.state, siteConsumers: this.count('site') };
+    const sites = this.connected('site').map(({ origin }) => origin);
+    this.state = { ...this.state, sites };
     const { running } = this.state;
     this.sources.setDemand({
       visible: this.count('preview') > 0 || (running && this.count('site') > 0),
@@ -226,7 +230,11 @@ export class Engine {
   }
 
   private count(kind: Consumer['kind']): number {
-    return [...this.consumers.values()].filter((c) => c.kind === kind && c.sender).length;
+    return this.connected(kind).length;
+  }
+
+  private connected(kind: Consumer['kind']): Consumer[] {
+    return [...this.consumers.values()].filter((c) => c.kind === kind && c.sender);
   }
 
   private broadcast(): void {

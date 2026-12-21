@@ -22,13 +22,13 @@ export interface EngineView {
   /** Number of engines used so far. A higher one means the preview must connect again. */
   generation: number;
   failed: boolean;
-  /** A site was cut off and shows a frozen picture until it opens the camera again. */
-  siteLost: boolean;
+  /** Origin of a site that was cut off and shows a frozen picture until it opens the camera again. */
+  lostSite: string | null;
 }
 
 /** One live link to the engine, shared by the whole page. */
 class EngineStore {
-  private view: EngineView = { state: null, generation: 0, failed: false, siteLost: false };
+  private view: EngineView = { state: null, generation: 0, failed: false, lostSite: null };
   private port: ReturnType<typeof browser.runtime.connect> | undefined;
   private readonly files = new BroadcastChannel(FILE_CHANNEL);
   private readonly listeners = new Set<() => void>();
@@ -59,8 +59,8 @@ class EngineStore {
         const first = this.view.state === null;
         const generation = this.view.generation + (first ? 1 : 0);
         // A new engine knows nothing about the sites the previous one was feeding.
-        const siteLost = state.siteLost || (this.view.siteLost && state.siteConsumers === 0);
-        this.publish({ state, generation, failed: false, siteLost });
+        const lostSite = state.lostSite ?? (state.sites.length === 0 ? this.view.lostSite : null);
+        this.publish({ state, generation, failed: false, lostSite });
         this.save(state);
       });
       port.onDisconnect.addListener(() => this.recover());
@@ -99,8 +99,8 @@ class EngineStore {
     this.port = undefined;
     this.failures++;
     const failed = this.failures > MAX_FAST_FAILURES;
-    const siteLost = this.view.siteLost || (this.view.state?.siteConsumers ?? 0) > 0;
-    this.publish({ state: null, failed, siteLost });
+    const lostSite = this.view.state?.sites[0] ?? this.view.lostSite;
+    this.publish({ state: null, failed, lostSite });
     if (!failed) setTimeout(() => void this.connect(), RECONNECT_DELAY_MS);
   }
 

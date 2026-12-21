@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { Notices, PlaybackBar, StartButton, Stats } from '@/src/ui/controls';
 import { useEngine, useHash, useSiteAccess } from '@/src/ui/hooks';
 import { Inspector } from '@/src/ui/inspector';
 import { SOURCES, WEBCAM_REQUEST } from '@/src/ui/messages';
 import { SettingsDialog } from '@/src/ui/settings-dialog';
+import { SitesDialog } from '@/src/ui/sites-dialog';
 import { Stage } from '@/src/ui/stage';
 import { ThemeButton } from '@/src/ui/theme-button';
 import { useSourceActions } from '@/src/ui/use-source-actions';
@@ -14,6 +16,7 @@ export function Studio() {
   const view = useEngine();
   const { state } = view;
   const access = useSiteAccess();
+  const [sitesOpen, setSitesOpen] = useState(false);
   const sources = useSourceActions(state);
   const { theme, dark, choose } = useTheme();
   const webcamAsked = useHash() === WEBCAM_REQUEST && sources.webcams.length === 0;
@@ -22,11 +25,9 @@ export function Studio() {
     <div className="grid min-h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr]">
       <header className="flex items-center gap-3 border-b bg-card px-4 py-2">
         <h1 className="mr-auto text-lg font-semibold">Virtual Camera Studio</h1>
-        <span className="text-sm text-muted-foreground max-md:hidden">
-          {access.meet === null ? '' : access.meet ? 'Meet ativado' : 'Meet não ativado'}
-        </span>
+        <SitesDialog access={access} open={sitesOpen} onOpenChange={setSitesOpen} />
         <ThemeButton dark={dark} onChoose={choose} />
-        <SettingsDialog theme={theme} onTheme={choose} access={access} />
+        <SettingsDialog theme={theme} onTheme={choose} />
       </header>
       <div className="flex flex-col max-md:[reading-flow:flex-visual] md:grid md:grid-cols-[200px_minmax(0,1fr)] xl:grid-cols-[224px_minmax(0,1fr)_304px]">
         <nav
@@ -60,6 +61,7 @@ export function Studio() {
             <StartButton
               state={state}
               access={access}
+              onSites={() => setSitesOpen(true)}
               className="ml-auto max-md:ml-0 max-md:w-full"
             />
           </div>

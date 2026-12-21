@@ -1,5 +1,5 @@
 import { ExternalLink } from 'lucide-react';
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { browser } from 'wxt/browser';
 import type { SourceKind } from '@/src/shared/source';
 import { MirrorButton, Notices, PlaybackBar, StartButton, Stats } from '@/src/ui/controls';
@@ -7,6 +7,7 @@ import { useEngine, useSiteAccess } from '@/src/ui/hooks';
 import { SOURCES, WEBCAM_REQUEST } from '@/src/ui/messages';
 import { Button } from '@/src/ui/primitives/button';
 import { fieldClass } from '@/src/ui/primitives/field';
+import { SitesDialog } from '@/src/ui/sites-dialog';
 import { Stage } from '@/src/ui/stage';
 import { ThemeButton } from '@/src/ui/theme-button';
 import { useSourceActions } from '@/src/ui/use-source-actions';
@@ -41,6 +42,7 @@ export function SidePanel() {
   const view = useEngine();
   const { state } = view;
   const access = useSiteAccess();
+  const [sitesOpen, setSitesOpen] = useState(false);
   // Chrome does not show the camera prompt in a side panel, so permission is given in the studio.
   const sources = useSourceActions(state, () => void openStudio(WEBCAM_REQUEST));
   const { dark, choose } = useTheme();
@@ -51,11 +53,17 @@ export function SidePanel() {
     <div className="flex min-h-dvh flex-col bg-card">
       <header className="flex items-center border-b px-4 py-2">
         <h1 className="mr-auto text-lg font-semibold">Câmera virtual</h1>
+        <SitesDialog access={access} open={sitesOpen} onOpenChange={setSitesOpen} />
         <ThemeButton dark={dark} onChoose={choose} />
       </header>
       <main className="flex flex-col gap-4 p-4">
         <Stage view={view} previewWidth={PREVIEW_WIDTH} onChoose={sources.choose} />
-        <StartButton state={state} access={access} className="w-full" />
+        <StartButton
+          state={state}
+          access={access}
+          onSites={() => setSitesOpen(true)}
+          className="w-full"
+        />
         <Notices view={view} messages={[access.notice, sources.notice]} />
         <div className="flex flex-wrap gap-2 empty:hidden">
           <PlaybackBar state={state} />

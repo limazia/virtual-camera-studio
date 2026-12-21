@@ -1,6 +1,6 @@
 # Guidance for coding agents
 
-Chrome MV3 extension that offers a virtual camera to Google Meet. Read [ARCHITECTURE.md](ARCHITECTURE.md) before changing media, permissions or messaging.
+Chrome MV3 extension that offers a virtual camera to the call sites the user activates. Read [ARCHITECTURE.md](ARCHITECTURE.md) before changing media, permissions or messaging.
 
 ## Commands
 

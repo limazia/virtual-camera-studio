@@ -1,5 +1,6 @@
 import { CircleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { siteNames } from '../shared/sites';
 import type { SourceKind } from '../shared/source';
 import { cn } from './cn';
 import { type EngineView, engine } from './engine-store';
@@ -10,11 +11,11 @@ import { Button } from './primitives/button';
 export type OnAir = 'live' | 'on' | 'off';
 
 export const onAir = ({ state }: EngineView): OnAir =>
-  !state?.running ? 'off' : state.siteConsumers > 0 ? 'live' : 'on';
+  !state?.running ? 'off' : state.sites.length > 0 ? 'live' : 'on';
 
 const TALLY: Record<OnAir, [string, string]> = {
-  live: ['No ar', 'Em uso no Meet'],
-  on: ['Câmera ligada', 'Disponível no Meet'],
+  live: ['No ar', 'Em uso'],
+  on: ['Câmera ligada', 'Pronta para o site'],
   off: ['Só você está vendo', 'Câmera parada'],
 };
 
@@ -68,12 +69,13 @@ export function Stage({
   const preview = usePreview(generation, previewWidth);
   const air = onAir(view);
   const [left, standby] = TALLY[air];
-  const watched = air === 'off' && (state?.siteConsumers ?? 0) > 0;
+  const watched = air === 'off' && (state?.sites.length ?? 0) > 0;
   const broken = air === 'live' && state?.sourceError;
   // Drawings open at once, so a message about them would only flicker.
   const switching =
     state?.opening && !['text', 'pattern'].includes(state.opening) && OPENING[state.opening];
-  const seen = watched ? 'O site vê "Câmera parada"' : standby;
+  const used = air === 'live' ? `Em uso em ${siteNames(state?.sites ?? [])}` : standby;
+  const seen = watched ? 'O site vê "Câmera parada"' : used;
   const right = switching || (broken ? 'O site vê "Fonte interrompida"' : seen);
   const kind = state?.source?.kind;
 
@@ -122,7 +124,7 @@ export function Stage({
         <Message
           alert
           title="O preview não abriu"
-          text="A câmera pode continuar funcionando no Meet. Tente abrir o preview de novo."
+          text="A câmera pode continuar funcionando no site. Tente abrir o preview de novo."
           action="Tentar de novo"
           onAction={preview.retry}
         />

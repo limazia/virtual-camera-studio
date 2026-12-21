@@ -1,5 +1,6 @@
 import { FlipVertical2, Pause, Play, Repeat, RotateCcw, Video, VideoOff } from 'lucide-react';
 import type { EngineState } from '../messaging/studio-protocol';
+import { siteName } from '../shared/sites';
 import { cn } from './cn';
 import { type EngineView, engine } from './engine-store';
 import { type SiteAccess, useStruggling } from './hooks';
@@ -9,17 +10,19 @@ import { Button } from './primitives/button';
 export function StartButton({
   state,
   access,
+  onSites,
   className,
 }: {
   state: EngineState | null;
   access: SiteAccess;
+  onSites: () => void;
   className?: string;
 }) {
   const running = state?.running ?? false;
-  if (access.any === false && !running) {
+  if (access.origins?.length === 0 && !running) {
     return (
-      <Button variant="primary" className={className} onClick={() => void access.change(true)}>
-        Ativar no Meet
+      <Button variant="primary" className={className} onClick={onSites}>
+        Ativar em um site
       </Button>
     );
   }
@@ -114,7 +117,7 @@ export function Stats({ state }: { state: EngineState | null }) {
 
 /** Things worth telling the user that do not replace the picture. */
 export function Notices({
-  view: { state, siteLost },
+  view: { state, lostSite },
   messages,
 }: {
   view: EngineView;
@@ -123,8 +126,8 @@ export function Notices({
   const struggling = useStruggling(state);
   const all = [
     ...messages,
-    siteLost
-      ? `A imagem no Meet congelou. ${state?.running ? '' : 'Inicie a câmera aqui. '}Depois desligue e ligue a câmera no Meet, ou selecione-a de novo.`
+    lostSite
+      ? `${siteName(lostSite)}: a imagem congelou. ${state?.running ? '' : 'Inicie a câmera aqui. '}Desligue e ligue a câmera no site, ou selecione-a de novo.`
       : null,
     state?.failedSwitch
       ? `${problemNotice(state.failedSwitch.code, state.failedSwitch.kind)} A fonte anterior continua ativa.`

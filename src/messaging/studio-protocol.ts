@@ -42,10 +42,10 @@ export interface EngineState {
   opening: SourceKind | null;
   sourceError: StudioErrorCode | null;
   failedSwitch: FailedSwitch | null;
-  /** Pages holding a stream from the virtual camera, previews excluded. */
-  siteConsumers: number;
-  /** A site's connection failed and it has to select the camera again. */
-  siteLost: boolean;
+  /** Origins of the pages holding a stream from the virtual camera. One entry for each page. */
+  sites: string[];
+  /** Origin of a site whose connection failed. It has to select the camera again. */
+  lostSite: string | null;
   settings: StudioSettings;
   output: OutputSettings;
   playback: Playback | null;

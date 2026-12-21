@@ -2,7 +2,6 @@ import { Settings } from 'lucide-react';
 import { useId, useState } from 'react';
 import { DEFAULT_SETTINGS } from '../shared/settings';
 import { engine } from './engine-store';
-import type { SiteAccess } from './hooks';
 import { Button } from './primitives/button';
 import { Dialog, DialogContent, DialogTrigger } from './primitives/dialog';
 import { fieldClass } from './primitives/field';
@@ -11,11 +10,9 @@ import type { Theme } from './use-theme';
 export function SettingsDialog({
   theme,
   onTheme,
-  access,
 }: {
   theme: Theme;
   onTheme: (theme: Theme) => void;
-  access: SiteAccess;
 }) {
   const id = useId();
   const [restored, setRestored] = useState(false);
@@ -41,23 +38,6 @@ export function SettingsDialog({
             <option value="light">Claro</option>
             <option value="dark">Escuro</option>
           </select>
-        </div>
-        <div className="flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-3">
-            <span>Acesso ao Meet</span>
-            <Button
-              disabled={access.meet === null}
-              onClick={() => void access.change(!access.meet)}
-            >
-              {access.meet ? 'Desativar' : 'Ativar'}
-            </Button>
-          </div>
-          <p role="status" className="text-sm text-muted-foreground">
-            {access.notice ??
-              (access.meet
-                ? 'Ao desativar, o Meet pode voltar a usar sua webcam. Recarregue as abas do Meet para aplicar.'
-                : 'Ative para a câmera virtual aparecer no Meet.')}
-          </p>
         </div>
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-3">
