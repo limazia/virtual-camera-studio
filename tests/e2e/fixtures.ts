@@ -153,6 +153,8 @@ export async function engineTarget(context: BrowserContext) {
         // Prototypes of derived types are listed too, and have no state to read.
         "(track) => !Object.hasOwn(track, 'constructor') && track.readyState === 'live' && track.label.startsWith('fake_device')",
       );
+      // The searches above leave more than a megabyte of garbage of their own.
+      await send('HeapProfiler.collectGarbage');
       const { usedSize } = await send('Runtime.getHeapUsage');
       return { heapKb: Math.round(usedSize / 1024), connections, webcams };
     },
