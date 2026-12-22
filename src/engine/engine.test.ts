@@ -6,6 +6,8 @@ import {
   type StudioCommand,
   type StudioEvent,
 } from '../messaging/studio-protocol';
+import type { PipelineReport, PipelineState } from '../pipeline/worker-protocol';
+import { DEFAULT_GESTURES } from '../shared/gestures';
 import type { Overlay } from '../shared/overlay';
 import { DEFAULT_SETTINGS } from '../shared/settings';
 import type { SourceHandle } from '../sources/handle';
@@ -37,9 +39,18 @@ vi.mock('../storage/source-image', () => ({
   putSourceImage: image.put,
   deleteSourceImage: image.remove,
 }));
+const pipeline = vi.hoisted(() => ({
+  update: vi.fn<(state: PipelineState) => void>(),
+  report: (_report: PipelineReport) => {},
+}));
+const playSound = vi.hoisted(() => vi.fn());
+vi.mock('./sounds', () => ({ playSound }));
 vi.mock('./pipeline', () => ({
   Pipeline: class {
-    update() {}
+    constructor(_state: PipelineState, onReport: (report: PipelineReport) => void) {
+      pipeline.report = onReport;
+    }
+    update = pipeline.update;
     show() {}
     loadOverlay = files.load;
   },
@@ -65,6 +76,7 @@ beforeEach(async () => {
       source: null,
       webcam: null,
       overlays: [],
+      gestures: DEFAULT_GESTURES,
     },
     ['https://meet.google.com/*', 'https://teams.microsoft.com/*'],
   );
@@ -165,6 +177,24 @@ describe('Engine', () => {
     await open('heavy.png', 'more than ten bytes');
     await vi.waitFor(() => expect(image.remove).toHaveBeenCalled());
     expect(state.savedImage).toBeNull();
+  });
+
+  it('looks for gestures only when they are on and the source can show the user', async () => {
+    const gestures = { ...DEFAULT_GESTURES, enabled: true };
+    const sent = () => pipeline.update.mock.lastCall?.[0].gestures;
+    send({ type: 'set-gestures', gestures });
+    expect(sent()).toBeNull();
+    send({ type: 'set-source', source: { kind: 'webcam', deviceId: 'a' } });
+    await vi.waitFor(() => expect(sent()).toEqual(gestures));
+    send({ type: 'set-gestures', gestures: DEFAULT_GESTURES });
+    expect(sent()).toBeNull();
+  });
+
+  it('plays the sound of a gesture and tells the studio about each one', () => {
+    pipeline.report({ type: 'gesture', gesture: 'peace' });
+    expect(playSound).toHaveBeenCalledWith('shutter', 80);
+    pipeline.report({ type: 'gesture', gesture: 'peace' });
+    expect(state.lastGesture).toEqual({ gesture: 'peace', count: 2 });
   });
 
   it('starts each new file centred, and keeps the framing of the other kinds', async () => {

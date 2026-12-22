@@ -1,4 +1,5 @@
 import { z } from '../messaging/zod';
+import { DEFAULT_GESTURES, type GestureSettings, gestureSettingsSchema } from './gestures';
 import { type Overlay, parseOverlays } from './overlay';
 import { DEFAULT_SETTINGS, type StudioSettings, settingsSchema } from './settings';
 import { type SavedSource, savedSourceSchema } from './source';
@@ -11,6 +12,7 @@ export interface SavedState {
   webcam: string | null;
   /** Drawn over any source. Their files are kept apart, by overlay id. */
   overlays: Overlay[];
+  gestures: GestureSettings;
 }
 
 const envelope = z.object({
@@ -18,6 +20,7 @@ const envelope = z.object({
   settings: z.unknown().optional(),
   source: z.unknown().optional(),
   overlays: z.unknown().optional(),
+  gestures: z.unknown().optional(),
   webcam: z.string().max(256).nullable().catch(null),
 });
 
@@ -34,5 +37,6 @@ export function parseSavedState(value: unknown): SavedState {
     source: resumable ? source.data : null,
     webcam: saved?.webcam ?? null,
     overlays: parseOverlays(saved?.overlays),
+    gestures: gestureSettingsSchema.safeParse(saved?.gestures).data ?? DEFAULT_GESTURES,
   };
 }

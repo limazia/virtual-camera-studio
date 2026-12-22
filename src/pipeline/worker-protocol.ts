@@ -1,5 +1,6 @@
 import type { PipelineStats } from '../messaging/studio-protocol';
 import type { OutputSettings } from '../shared/constants';
+import type { Gesture, GestureSettings, GestureStatus } from '../shared/gestures';
 import type { Overlay } from '../shared/overlay';
 import type { Look } from '../shared/settings';
 import type { TextSource } from '../shared/source';
@@ -9,6 +10,8 @@ export interface PipelineState {
   output: OutputSettings;
   look: Look;
   overlays: readonly Overlay[];
+  /** Null when they are off or the source cannot show the user. */
+  gestures: GestureSettings | null;
   running: boolean;
   previewActive: boolean;
   programActive: boolean;
@@ -38,4 +41,7 @@ export type PipelineMessage =
 export type PipelineReport =
   | { type: 'stats'; stats: PipelineStats }
   /** Shape of the source, or null for one that has none of its own. */
-  | { type: 'source-size'; size: Size | null };
+  | { type: 'source-size'; size: Size | null }
+  | { type: 'gesture-status'; status: GestureStatus }
+  /** Seen and enabled. Its effect is already on screen. */
+  | { type: 'gesture'; gesture: Gesture };

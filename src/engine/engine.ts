@@ -9,7 +9,9 @@ import {
   type StudioEvent,
   studioCommandSchema,
 } from '../messaging/studio-protocol';
+import type { PipelineReport, PipelineState } from '../pipeline/worker-protocol';
 import { MAX_CONSUMERS } from '../shared/constants';
+import { GESTURE_KINDS } from '../shared/gestures';
 import type { Overlay } from '../shared/overlay';
 import type { SavedState } from '../shared/saved-state';
 import { framingOf, type StudioSettings, toOutput } from '../shared/settings';
@@ -27,6 +29,7 @@ import {
 } from '../storage/source-image';
 import { CameraSender } from '../transport/sender';
 import { Pipeline } from './pipeline';
+import { playSound } from './sounds';
 
 type Port = Browser.runtime.Port;
 interface Consumer {
@@ -55,7 +58,7 @@ export class Engine {
 
   constructor(
     private readonly extensionOrigin: string,
-    { settings, source, overlays }: SavedState,
+    { settings, source, overlays, gestures }: SavedState,
     /** Match patterns of the sites the browser lets this extension reach. */
     private allowed: readonly string[],
   ) {
@@ -74,13 +77,12 @@ export class Engine {
       savedImage: null,
       overlays,
       missingOverlays: [],
+      gestures,
+      gestureStatus: 'off',
+      lastGesture: null,
       stats: { frameRate: 0, processingMs: 0, dropped: 0 },
     };
-    this.pipeline = new Pipeline(this.pipelineState(), (report) => {
-      if (report.type === 'stats') this.state = { ...this.state, stats: report.stats };
-      else this.state = { ...this.state, sourceSize: report.size };
-      this.broadcast();
-    });
+    this.pipeline = new Pipeline(this.pipelineState(), (report) => this.onReport(report));
     this.sources = new SourceManager(
       (request, signal) => openSource(request, this.state.output, signal),
       (picture) => this.pipeline.show(picture),
@@ -122,6 +124,28 @@ export class Engine {
   private select(source: Source | FileSource): void {
     this.resuming = false;
     this.sources.select(source);
+  }
+
+  private onReport(report: PipelineReport): void {
+    switch (report.type) {
+      case 'stats':
+        this.state = { ...this.state, stats: report.stats };
+        break;
+      case 'source-size':
+        this.state = { ...this.state, sourceSize: report.size };
+        break;
+      case 'gesture-status':
+        this.state = { ...this.state, gestureStatus: report.status };
+        break;
+      case 'gesture': {
+        const { gestures, lastGesture } = this.state;
+        const { gesture } = report;
+        playSound(gestures.reactions[gesture].sound, gestures.volume);
+        const count = (lastGesture?.count ?? 0) + 1;
+        this.state = { ...this.state, lastGesture: { gesture, count } };
+      }
+    }
+    this.broadcast();
   }
 
   private onSource(view: SourceView): void {
@@ -236,6 +260,10 @@ export class Engine {
       case 'set-overlays':
         this.setOverlays(command.overlays);
         break;
+      case 'set-gestures':
+        this.state = { ...this.state, gestures: command.gestures };
+        this.refresh();
+        break;
       case 'playback':
         this.handle?.player?.control(command.action);
     }
@@ -338,7 +366,9 @@ export class Engine {
     this.scheduleIdleClose();
   }
 
-  private pipelineState() {
+  private pipelineState(): PipelineState {
+    const { gestures, source } = this.state;
+    const visible = source !== null && GESTURE_KINDS.includes(source.kind);
     return {
       output: this.state.output,
       look: {
@@ -346,6 +376,7 @@ export class Engine {
         framing: framingOf(this.state.settings, this.state.source?.kind),
       },
       overlays: this.state.overlays,
+      gestures: gestures.enabled && visible ? gestures : null,
       running: this.state.running,
       previewActive: this.count('preview') > 0,
       programActive: this.count('site') > 0,

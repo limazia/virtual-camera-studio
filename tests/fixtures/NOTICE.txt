@@ -1,0 +1,2 @@
+hands.webm shows two pictures from the test data of MediaPipe, by Google: thumb_up.jpg and victory.jpg.
+Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0

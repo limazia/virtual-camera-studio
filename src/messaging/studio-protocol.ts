@@ -1,5 +1,11 @@
 import type { OutputSettings } from '../shared/constants';
 import type { StudioErrorCode } from '../shared/errors';
+import {
+  type Gesture,
+  type GestureSettings,
+  type GestureStatus,
+  gestureSettingsSchema,
+} from '../shared/gestures';
 import { type Overlay, overlaysSchema } from '../shared/overlay';
 import { type StudioSettings, settingsSchema } from '../shared/settings';
 import {
@@ -19,6 +25,7 @@ export const studioCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('forget-image') }),
   z.object({ type: z.literal('set-settings'), settings: settingsSchema }),
   z.object({ type: z.literal('set-overlays'), overlays: overlaysSchema }),
+  z.object({ type: z.literal('set-gestures'), gestures: gestureSettingsSchema }),
   z.object({
     type: z.literal('playback'),
     action: z.enum(['play', 'pause', 'restart', 'loop-on', 'loop-off']),
@@ -60,6 +67,10 @@ export interface EngineState {
   overlays: Overlay[];
   /** Overlays whose file is gone, so nothing can be drawn for them. */
   missingOverlays: string[];
+  gestures: GestureSettings;
+  gestureStatus: GestureStatus;
+  /** The count tells one from the next when the same gesture is made again. */
+  lastGesture: { gesture: Gesture; count: number } | null;
   stats: PipelineStats;
 }
 

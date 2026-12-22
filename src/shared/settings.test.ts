@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_GESTURES } from './gestures';
 import { parseSavedState } from './saved-state';
 import { DEFAULT_SETTINGS, toOutput } from './settings';
 
@@ -23,8 +24,14 @@ describe('parseSavedState', () => {
       source: null,
       webcam: null,
       overlays: [],
+      gestures: DEFAULT_GESTURES,
     };
-    for (const value of [undefined, 'x', { version: 9 }, { version: 1, settings: { ratio: 3 } }]) {
+    for (const value of [
+      undefined,
+      'x',
+      { version: 9 },
+      { version: 1, settings: { ratio: 3 }, gestures: 1 },
+    ]) {
       expect(parseSavedState(value)).toEqual(fallback);
     }
   });
