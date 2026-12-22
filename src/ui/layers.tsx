@@ -225,12 +225,12 @@ export function Layers({
           Coloque um texto, imagem ou GIF por cima da câmera e arraste no preview.
         </p>
       )}
-      <ul aria-label="Camadas" className="mt-2 empty:hidden">
+      <ul aria-label="Camadas" className="mt-2 flex flex-col gap-1 empty:hidden">
         {overlays.toReversed().map((overlay) => {
           const { id, kind } = overlay;
           const Icon = kind === 'text' ? Type : Image;
           return (
-            <li key={id} className="flex items-center">
+            <li key={id} className="flex items-center gap-2">
               <VisibilityButton overlay={overlay} />
               <Button
                 variant="ghost"
