@@ -6,6 +6,8 @@ export default defineConfig({
   fullyParallel: true,
   workers: 3,
   reporter: 'list',
+  // Some failures only happen on GitHub, which keeps the results folder.
+  use: { screenshot: 'only-on-failure' },
   webServer: {
     command: 'node test-page/server.mjs',
     url: 'http://localhost:4599',
