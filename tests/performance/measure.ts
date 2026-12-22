@@ -1,6 +1,6 @@
 /**
  * Measures the built extension with the studio, the side panel and a site open together.
- * Run `npm run test:performance`. Results depend on the computer and on what else is running.
+ * Run `yarn test:performance`. Results depend on the computer and on what else is running.
  */
 import { execFileSync, spawn } from 'node:child_process';
 import path from 'node:path';

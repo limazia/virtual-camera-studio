@@ -25,14 +25,14 @@ Para atualizar, substitua o conteúdo da pasta pelo da versão nova, clique em r
 
 ### A partir do código
 
-Precisa de Node.js 22 ou mais novo.
+Precisa de Node.js 22 ou mais novo e do Yarn 1.
 
 ```bash
-npm install
+yarn install
 ```
 
 ```bash
-npm run build
+yarn build
 ```
 
 Depois, carregue a pasta `dist/chrome-mv3-production` como nos passos acima. A cada novo build, clique em recarregar na extensão e recarregue as abas dos sites.

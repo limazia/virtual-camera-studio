@@ -4,11 +4,11 @@ Chrome MV3 extension that offers a virtual camera to every site the user allows 
 
 ## Commands
 
-Use npm and npx. Do not use pnpm or yarn.
+Use yarn. Do not use npm, npx or pnpm.
 
-- `npm run lint`, `npm run typecheck`, `npm test`: fast, run after every change.
-- `npm run test:e2e`: real browser, about half a minute. Required for changes to media, permissions, messaging or interface.
-- `npm run test:performance`: opens windows. Run when the pipeline or transport changes.
+- `yarn lint`, `yarn typecheck`, `yarn test`: fast, run after every change.
+- `yarn test:e2e`: real browser, about half a minute. Required for changes to media, permissions, messaging or interface.
+- `yarn test:performance`: opens windows. Run when the pipeline or transport changes.
 
 ## Rules that must hold
 

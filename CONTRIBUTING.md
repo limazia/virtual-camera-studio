@@ -3,25 +3,25 @@
 ## Preparar
 
 ```bash
-npm install
+yarn install
 ```
 
 ```bash
-npx playwright install chromium
+yarn playwright install chromium
 ```
 
 ## Comandos
 
-| Comando                                               | O que faz                                          |
-| ----------------------------------------------------- | -------------------------------------------------- |
-| `npm run dev`                                         | Abre o Chrome com a extensão e recarga automática  |
-| `npm run build`                                       | Build de produção em `dist/chrome-mv3-production`  |
-| `npm run zip`                                         | Build de produção e `.zip` em `dist/`              |
-| `npm test`                                            | Testes unitários                                   |
-| `npm run test:e2e`                                    | Testes no Chromium com a extensão carregada        |
-| `npm run test:performance`                            | Mede FPS, atraso, CPU, memória e GPU. Abre janelas |
-| `npm run test:page`                                   | Página de testes em `http://localhost:4599`        |
-| `npm run typecheck`, `npm run lint`, `npm run format` | Tipos, lint e formatação                           |
+| Comando                                      | O que faz                                          |
+| -------------------------------------------- | -------------------------------------------------- |
+| `yarn dev`                                   | Abre o Chrome com a extensão e recarga automática  |
+| `yarn build`                                 | Build de produção em `dist/chrome-mv3-production`  |
+| `yarn zip`                                   | Build de produção e `.zip` em `dist/`              |
+| `yarn test`                                  | Testes unitários                                   |
+| `yarn test:e2e`                              | Testes no Chromium com a extensão carregada        |
+| `yarn test:performance`                      | Mede FPS, atraso, CPU, memória e GPU. Abre janelas |
+| `yarn test:page`                             | Página de testes em `http://localhost:4599`        |
+| `yarn typecheck`, `yarn lint`, `yarn format` | Tipos, lint e formatação                           |
 
 Para testar em outra versão do Chromium, passe o executável em `CHROMIUM_PATH`.
 
@@ -32,7 +32,7 @@ A página de testes lista as câmeras, abre a virtual e mostra FPS, resolução 
 - Interface e documentação em português. Código, comentários e commits em inglês.
 - Commits no padrão Conventional Commits, com o motivo no primeiro parágrafo e a mudança no segundo.
 - Comece pelo teste. Mudança em mídia, permissão ou conexão precisa de teste no navegador.
-- Antes de propor: `npm run lint`, `npm run typecheck`, `npm test` e `npm run test:e2e` sem erro.
+- Antes de propor: `yarn lint`, `yarn typecheck`, `yarn test` e `yarn test:e2e` sem erro.
 - Não peça permissão nova sem registrar o motivo em [ARCHITECTURE.md](ARCHITECTURE.md).
 - Nenhuma requisição externa, telemetria ou código remoto.
 

@@ -7,3 +7,9 @@ playwright-report/
 *.log
 .DS_Store
 .env*
+
+# Only on this computer
+docs/
+
+# The project uses yarn
+package-lock.json
