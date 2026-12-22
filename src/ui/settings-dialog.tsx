@@ -10,9 +10,11 @@ import type { Theme } from './use-theme';
 export function SettingsDialog({
   theme,
   onTheme,
+  savedImage,
 }: {
   theme: Theme;
   onTheme: (theme: Theme) => void;
+  savedImage: string | null;
 }) {
   const id = useId();
   const [restored, setRestored] = useState(false);
@@ -54,6 +56,15 @@ export function SettingsDialog({
           <p role="status" className="text-sm text-muted-foreground empty:hidden">
             {restored && 'Padrões restaurados.'}
           </p>
+          {savedImage && (
+            <div className="flex items-center justify-between gap-3">
+              <span className="min-w-0">
+                Última imagem
+                <span className="block truncate text-sm text-muted-foreground">{savedImage}</span>
+              </span>
+              <Button onClick={() => engine.send({ type: 'forget-image' })}>Esquecer</Button>
+            </div>
+          )}
         </div>
       </DialogContent>
     </Dialog>

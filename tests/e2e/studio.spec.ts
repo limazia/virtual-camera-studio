@@ -3,6 +3,7 @@ import {
   chooseSource,
   colorAt,
   expect,
+  halves,
   openPanel,
   openVirtualCamera,
   picture,
@@ -18,20 +19,6 @@ const size = (page: Page) =>
     const video = document.querySelector('video');
     return `${video?.videoWidth}x${video?.videoHeight}`;
   });
-
-/** 400 × 400 picture: left half red, right half blue. */
-async function halves(page: Page) {
-  const bytes = await page.evaluate(async () => {
-    const canvas = new OffscreenCanvas(400, 400);
-    const ctx = canvas.getContext('2d') as OffscreenCanvasRenderingContext2D;
-    ctx.fillStyle = '#e01010';
-    ctx.fillRect(0, 0, 200, 400);
-    ctx.fillStyle = '#1010e0';
-    ctx.fillRect(200, 0, 200, 400);
-    return [...new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer())];
-  });
-  return { name: 'halves.png', mimeType: 'image/png', buffer: Buffer.from(bytes) };
-}
 
 /** Two seconds of video whose brightness changes on every frame. */
 async function clip(page: Page) {
@@ -253,7 +240,7 @@ test('never brings the webcam back after another choice', async ({
   await chooseSource(studio, 'webcam');
   await expect.poll(() => savedSource(worker)).toBe('webcam');
   await studio.locator('[data-file="image"]').setInputFiles(await halves(studio));
-  await expect.poll(() => savedSource(worker)).toBeNull();
+  await expect.poll(() => savedSource(worker)).toBe('image');
 });
 
 test('tells the user when a crash froze the site, until the site is back', async ({

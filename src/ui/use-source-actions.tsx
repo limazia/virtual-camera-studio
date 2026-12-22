@@ -48,8 +48,12 @@ export function useSourceActions(state: EngineState | null, onWebcamBlocked?: ()
       if (known) chooseWebcam(known.deviceId);
       else void askForWebcam();
     } else if (kind === 'video') video.current?.click();
-    else if (kind === 'image') image.current?.click();
-    else if (kind === 'text') engine.setSource(text.current);
+    else if (kind === 'image') {
+      // With a picture on screen, or none to come back to, the user wants to pick one.
+      if (state?.savedImage && state.source?.kind !== 'image')
+        engine.send({ type: 'reopen-image' });
+      else image.current?.click();
+    } else if (kind === 'text') engine.setSource(text.current);
     else engine.setSource({ kind });
   };
 

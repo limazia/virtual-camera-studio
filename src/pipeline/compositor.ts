@@ -1,5 +1,5 @@
 import type { Look } from '../shared/settings';
-import { fitSize, rotatedBox } from './geometry';
+import { placeSource, rotatedBox } from './geometry';
 import { drawTestPattern, drawText } from './scenes';
 import type { StillPicture } from './worker-protocol';
 
@@ -32,8 +32,8 @@ export function drawSource(
       picture instanceof VideoFrame
         ? [picture, picture.displayWidth, picture.displayHeight]
         : [picture.bitmap, picture.bitmap.width, picture.bitmap.height];
-    const size = fitSize({ width, height }, box, look.fit);
-    ctx.drawImage(image, -size.width / 2, -size.height / 2, size.width, size.height);
+    const place = placeSource({ width, height }, box, look);
+    ctx.drawImage(image, place.x, place.y, place.width, place.height);
   } else {
     ctx.translate(-box.width / 2, -box.height / 2);
     if (picture.kind === 'pattern') drawTestPattern(ctx, box, index, new Date());

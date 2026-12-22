@@ -20,6 +20,11 @@ export const sourceSchema = z.discriminatedUnion('kind', [
 export type Source = z.infer<typeof sourceSchema>;
 export type TextSource = Extract<Source, { kind: 'text' }>;
 
+/** Stands for the picture kept in storage, which a message cannot carry. */
+const savedImageSchema = z.object({ kind: z.literal('image'), name: z.string() });
+export const savedSourceSchema = z.union([sourceSchema, savedImageSchema]);
+export type SavedSource = z.infer<typeof savedSourceSchema>;
+
 /** Sources that carry a file and only exist while the engine runs. */
 export interface FileSource {
   kind: 'video' | 'image';

@@ -3,6 +3,7 @@ import type { OutputSettings } from '../shared/constants';
 import type { Overlay } from '../shared/overlay';
 import type { Look } from '../shared/settings';
 import type { TextSource } from '../shared/source';
+import type { Size } from './geometry';
 
 export interface PipelineState {
   output: OutputSettings;
@@ -34,4 +35,7 @@ export type PipelineMessage =
   | { type: 'picture'; picture: Picture }
   | { type: 'overlay-file'; id: string; file: Blob };
 
-export type PipelineReport = PipelineStats;
+export type PipelineReport =
+  | { type: 'stats'; stats: PipelineStats }
+  /** Shape of the source, or null for one that has none of its own. */
+  | { type: 'source-size'; size: Size | null };

@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type PointerEvent, useRef } from 'react';
+import { type KeyboardEvent, type PointerEvent, type ReactNode, useRef } from 'react';
 import { overlaySize } from '../pipeline/overlays';
 import type { OutputSettings } from '../shared/constants';
 import { OVERLAY_SIZE, type Overlay } from '../shared/overlay';
@@ -136,11 +136,14 @@ export function LayerEditor({
   output,
   selected,
   onSelect,
+  children,
 }: {
   overlays: Overlay[];
   output: OutputSettings;
   selected: string | null;
   onSelect: (id: string | null) => void;
+  /** Lies under the layers, over the same area. */
+  children?: ReactNode;
 }) {
   const ratio = output.width / output.height;
   return (
@@ -150,6 +153,7 @@ export function LayerEditor({
         className="relative"
         style={{ width: `min(100cqw, ${100 * ratio}cqh)`, aspectRatio: ratio }}
       >
+        {children}
         {overlays
           .filter(({ visible }) => visible)
           .map((overlay) => (

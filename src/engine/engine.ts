@@ -12,13 +12,19 @@ import {
 import { MAX_CONSUMERS } from '../shared/constants';
 import type { Overlay } from '../shared/overlay';
 import type { SavedState } from '../shared/saved-state';
-import { type StudioSettings, toOutput } from '../shared/settings';
+import { framingOf, type StudioSettings, toOutput } from '../shared/settings';
 import { isAllowed } from '../shared/sites';
-import { type FileSource, summarize } from '../shared/source';
+import { type FileSource, type Source, summarize } from '../shared/source';
 import type { SourceHandle } from '../sources/handle';
 import { openSource } from '../sources/open';
-import { SourceManager } from '../sources/source-manager';
+import { SourceManager, type SourceView } from '../sources/source-manager';
 import { deleteOverlayFile, keepOverlayFiles, readOverlayFile } from '../storage/overlay-files';
+import {
+  deleteSourceImage,
+  MAX_SAVED_IMAGE_BYTES,
+  putSourceImage,
+  readSourceImage,
+} from '../storage/source-image';
 import { CameraSender } from '../transport/sender';
 import { Pipeline } from './pipeline';
 
@@ -38,6 +44,12 @@ export class Engine {
   private readonly pipeline: Pipeline;
   private readonly sources: SourceManager;
   private handle: SourceHandle | null = null;
+  /** The file on screen, to notice when another one takes its place. */
+  private file: FileSource | null = null;
+  /** The picture that came from storage, which needs no saving. */
+  private restored: File | null = null;
+  /** The picture of the last session is still being read, and nothing else was chosen yet. */
+  private resuming = false;
   private idleTimer: ReturnType<typeof setTimeout> | undefined;
   private state: EngineState;
 
@@ -50,7 +62,7 @@ export class Engine {
     this.state = {
       running: false,
       source: null,
-      opening: null,
+      opening: source?.kind === 'image' ? 'image' : null,
       sourceError: null,
       failedSwitch: null,
       sites: [],
@@ -58,31 +70,25 @@ export class Engine {
       settings,
       output: toOutput(settings),
       playback: null,
+      sourceSize: null,
+      savedImage: null,
       overlays,
       missingOverlays: [],
       stats: { frameRate: 0, processingMs: 0, dropped: 0 },
     };
-    this.pipeline = new Pipeline(this.pipelineState(), (stats) => {
-      this.state = { ...this.state, stats };
+    this.pipeline = new Pipeline(this.pipelineState(), (report) => {
+      if (report.type === 'stats') this.state = { ...this.state, stats: report.stats };
+      else this.state = { ...this.state, sourceSize: report.size };
       this.broadcast();
     });
     this.sources = new SourceManager(
       (request, signal) => openSource(request, this.state.output, signal),
       (picture) => this.pipeline.show(picture),
-      (view) => {
-        this.handle = view.handle;
-        this.state = {
-          ...this.state,
-          source: view.source && summarize(view.source),
-          opening: view.opening,
-          sourceError: view.error,
-          failedSwitch: view.failedSwitch,
-          playback: view.handle?.player?.state ?? null,
-        };
-        this.broadcast();
-      },
+      (view) => this.onSource(view),
     );
-    if (source) this.sources.select(source);
+    this.resuming = source?.kind === 'image';
+    if (source && source.kind !== 'image') this.sources.select(source);
+    void this.restoreImage(source?.kind === 'image' ? source.name : null);
     void keepOverlayFiles(overlays.map(({ id }) => id)).catch(() => {});
     for (const overlay of overlays) void this.loadOverlay(overlay);
     this.scheduleIdleClose();
@@ -110,7 +116,83 @@ export class Engine {
   }
 
   openFile(source: FileSource): void {
+    this.select(source);
+  }
+
+  private select(source: Source | FileSource): void {
+    this.resuming = false;
     this.sources.select(source);
+  }
+
+  private onSource(view: SourceView): void {
+    this.handle = view.handle;
+    this.state = {
+      ...this.state,
+      source: view.source && summarize(view.source),
+      opening: view.opening ?? (this.resuming ? 'image' : null),
+      sourceError: view.error,
+      failedSwitch: view.failedSwitch,
+      playback: view.handle?.player?.state ?? null,
+    };
+    const { source } = view;
+    if (source && 'file' in source && view.handle && source.file !== this.file?.file) {
+      this.file = source;
+      if (source.file !== this.restored) {
+        // The framing of the previous file means nothing for this one.
+        const { [source.kind]: _previous, ...framing } = this.state.settings.framing;
+        this.state = { ...this.state, settings: { ...this.state.settings, framing } };
+        if (source.kind === 'image') void this.saveImage(source.file);
+      }
+    }
+    // The pipeline frames each kind of source in its own way.
+    this.pipeline.update(this.pipelineState());
+    this.broadcast();
+  }
+
+  private setSavedImage(savedImage: string | null): void {
+    this.state = { ...this.state, savedImage };
+    this.broadcast();
+  }
+
+  /** Opens the picture of the last session, if it was in use, and offers it otherwise. */
+  private async restoreImage(inUse: string | null): Promise<void> {
+    const file = await readSourceImage().catch(() => undefined);
+    // Another picture was chosen meanwhile, and took its place in storage.
+    if (this.file?.kind === 'image') return;
+    if (file) {
+      this.restored = file;
+      this.setSavedImage(file.name);
+    }
+    if (!this.resuming) return;
+    if (file && file.name === inUse) this.select({ kind: 'image', file });
+    else {
+      this.resuming = false;
+      this.state = { ...this.state, opening: null };
+      this.broadcast();
+    }
+  }
+
+  private async saveImage(file: File): Promise<void> {
+    this.restored = null;
+    this.setSavedImage(null);
+    try {
+      if (file.size > MAX_SAVED_IMAGE_BYTES) await deleteSourceImage();
+      else {
+        await putSourceImage(file);
+        if (this.file?.kind !== 'image' || this.file.file === file) {
+          this.restored = file;
+          this.setSavedImage(file.name);
+        }
+      }
+    } catch {
+      // Without storage the picture still works until the engine closes.
+    }
+  }
+
+  private forgetImage(): void {
+    this.restored = null;
+    this.setSavedImage(null);
+    void deleteSourceImage().catch(() => {});
   }
 
   private connectStudio(port: Port): void {
@@ -137,10 +219,16 @@ export class Engine {
         this.stop();
         break;
       case 'set-source':
-        this.sources.select(command.source);
+        this.select(command.source);
         break;
       case 'retry-source':
         this.sources.retry();
+        break;
+      case 'reopen-image':
+        if (this.restored) this.select({ kind: 'image', file: this.restored });
+        break;
+      case 'forget-image':
+        this.forgetImage();
         break;
       case 'set-settings':
         this.applySettings(command.settings);
@@ -253,7 +341,10 @@ export class Engine {
   private pipelineState() {
     return {
       output: this.state.output,
-      look: this.state.settings,
+      look: {
+        ...this.state.settings,
+        framing: framingOf(this.state.settings, this.state.source?.kind),
+      },
       overlays: this.state.overlays,
       running: this.state.running,
       previewActive: this.count('preview') > 0,

@@ -10,7 +10,7 @@ import {
 import type { Overlay } from '../shared/overlay';
 import type { SavedState } from '../shared/saved-state';
 import type { StudioSettings } from '../shared/settings';
-import type { FileSource, Source } from '../shared/source';
+import type { FileSource, SavedSource, Source, SourceSummary } from '../shared/source';
 import { loadSavedState, saveState } from '../storage/saved-state';
 
 const SAVE_DELAY_MS = 300;
@@ -25,6 +25,13 @@ export interface EngineView {
   failed: boolean;
   /** Origin of a site that was cut off and shows a frozen picture until it opens the camera again. */
   lostSite: string | null;
+}
+
+/** The engine keeps the last picture. No other file can be opened again later. */
+function resumable(source: SourceSummary | null, savedImage: string | null): SavedSource | null {
+  if (!source || !('name' in source)) return source;
+  const { kind, name } = source;
+  return kind === 'image' && name === savedImage ? { kind, name } : null;
 }
 
 /** One live link to the engine, shared by the whole page. */
@@ -117,12 +124,11 @@ class EngineStore {
    * The engine cannot reach storage, so its pages save what it reports. Saving the engine's
    * state, not this page's last click, keeps two open pages from undoing each other.
    */
-  private save({ settings, source, opening, overlays }: EngineState): void {
+  private save({ settings, source, opening, overlays, savedImage }: EngineState): void {
     const waiting = opening !== null && source === null;
     const next = {
       settings,
-      // Files cannot be opened again later, so nothing is resumed after one.
-      source: waiting ? (this.saved?.source ?? null) : source && 'name' in source ? null : source,
+      source: waiting ? (this.saved?.source ?? null) : resumable(source, savedImage),
       webcam: source?.kind === 'webcam' ? source.deviceId : this.lastWebcam,
       overlays,
     };

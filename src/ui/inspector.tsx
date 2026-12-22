@@ -1,13 +1,18 @@
 import { useId } from 'react';
 import type { EngineState } from '../messaging/studio-protocol';
 import {
+  DEFAULT_FRAMING,
   DEFAULT_IMAGE,
   FRAME_RATES,
+  framingOf,
+  isFramed,
   RATIOS,
   RESOLUTIONS,
   type StudioSettings,
+  ZOOM,
 } from '../shared/settings';
 import { engine } from './engine-store';
+import { setFraming } from './framing';
 import { Group, rowClass } from './group';
 import { Button } from './primitives/button';
 import { Slider } from './primitives/slider';
@@ -91,6 +96,26 @@ function Adjustment({
   );
 }
 
+function Zoom({ value, onChange }: { value: number; onChange: (value: number) => void }) {
+  const text = `${value}%`;
+  return (
+    <div className={`${rowClass} grid-cols-[5.25rem_minmax(0,1fr)_3rem]`}>
+      <span className="text-muted-foreground" aria-hidden>
+        Zoom
+      </span>
+      <Slider
+        aria-label="Zoom"
+        aria-valuetext={text}
+        {...ZOOM}
+        step={5}
+        value={[value]}
+        onValueChange={([next]) => next !== undefined && onChange(next)}
+      />
+      <span className="text-right text-muted-foreground tabular-nums">{text}</span>
+    </div>
+  );
+}
+
 const named = <T extends string | number>(values: readonly T[], suffix = '') =>
   values.map((value) => ({ value, name: `${value}${suffix}` }));
 
@@ -99,7 +124,11 @@ const isDefault = (settings: StudioSettings) =>
     ([key, value]) => settings[key as keyof typeof DEFAULT_IMAGE] === value,
   );
 
-export function Inspector({ settings }: { settings: EngineState['settings'] }) {
+export function Inspector({ state }: { state: EngineState }) {
+  const { settings, source } = state;
+  const kind = source?.kind;
+  const framing = framingOf(settings, kind);
+  const centred = JSON.stringify(framing) === JSON.stringify(DEFAULT_FRAMING);
   const set = (change: Partial<StudioSettings>) => engine.setSettings(change);
 
   return (
@@ -110,13 +139,19 @@ export function Inspector({ settings }: { settings: EngineState['settings'] }) {
           <Button
             variant="ghost"
             className="-mr-4"
-            disabled={isDefault(settings)}
-            onClick={() => set(DEFAULT_IMAGE)}
+            disabled={isDefault(settings) && centred}
+            onClick={() => {
+              setFraming(state, DEFAULT_FRAMING);
+              set(DEFAULT_IMAGE);
+            }}
           >
             Restaurar
           </Button>
         }
       >
+        {isFramed(kind) && (
+          <Zoom value={framing.zoom} onChange={(zoom) => setFraming(state, { zoom })} />
+        )}
         <Adjustment
           label="Brilho"
           value={settings.brightness}

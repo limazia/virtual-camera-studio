@@ -2,6 +2,7 @@ import { createTracker } from '../tracking/active';
 import { TrackingStage } from '../tracking/stage';
 import { nextTick } from './clock';
 import { drawSource } from './compositor';
+import type { Size } from './geometry';
 import { OverlayPictures } from './overlay-pictures';
 import { drawOverlays } from './overlays';
 import { drawCard } from './scenes';
@@ -86,6 +87,19 @@ function emitComposed(nowMs: number): void {
   emitSource(nowMs);
 }
 
+let reportedSize: Size | null = null;
+
+function reportSize(): void {
+  const size = latest
+    ? { width: latest.displayWidth, height: latest.displayHeight }
+    : still.kind === 'image'
+      ? { width: still.bitmap.width, height: still.bitmap.height }
+      : null;
+  if (size?.width === reportedSize?.width && size?.height === reportedSize?.height) return;
+  reportedSize = size;
+  postMessage({ type: 'source-size', size } satisfies PipelineReport);
+}
+
 function render(nowMs: number): void {
   if (state.previewActive || (state.programActive && state.running)) {
     if (!latest && still.kind === 'card') {
@@ -110,17 +124,19 @@ function report(nowMs: number): void {
   const elapsed = nowMs - window.sinceMs;
   if (elapsed < 1000) return;
   const dropped = totalDropped();
-  postMessage({
+  const stats = {
     frameRate: Math.round((window.frames * 10_000) / elapsed) / 10,
     processingMs: Math.round((window.busyMs / Math.max(1, window.frames)) * 10) / 10,
     dropped: dropped - window.dropped,
-  } satisfies PipelineReport);
+  };
+  postMessage({ type: 'stats', stats } satisfies PipelineReport);
   window = { sinceMs: nowMs, frames: 0, busyMs: 0, dropped };
 }
 
 function tick(): void {
   const begin = performance.now();
   render(begin);
+  reportSize();
   const end = performance.now();
   window.frames++;
   window.busyMs += end - begin;

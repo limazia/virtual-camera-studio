@@ -1,12 +1,12 @@
 import { z } from '../messaging/zod';
 import { type Overlay, parseOverlays } from './overlay';
 import { DEFAULT_SETTINGS, type StudioSettings, settingsSchema } from './settings';
-import { type Source, sourceSchema } from './source';
+import { type SavedSource, savedSourceSchema } from './source';
 
 export interface SavedState {
   version: 1;
   settings: StudioSettings;
-  source: Source | null;
+  source: SavedSource | null;
   /** The webcam used last, so that coming back to it needs no new choice. */
   webcam: string | null;
   /** Drawn over any source. Their files are kept apart, by overlay id. */
@@ -25,7 +25,7 @@ const envelope = z.object({
 export function parseSavedState(value: unknown): SavedState {
   const saved = envelope.safeParse(value).data;
   const settings = settingsSchema.safeParse(saved?.settings);
-  const source = sourceSchema.safeParse(saved?.source);
+  const source = savedSourceSchema.safeParse(saved?.source);
   // A capture needs a new choice in the browser's picker, so it cannot be resumed.
   const resumable = source.success && !['screen', 'window'].includes(source.data.kind);
   return {

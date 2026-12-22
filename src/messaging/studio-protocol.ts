@@ -15,6 +15,8 @@ export const studioCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('stop') }),
   z.object({ type: z.literal('set-source'), source: sourceSchema }),
   z.object({ type: z.literal('retry-source') }),
+  z.object({ type: z.literal('reopen-image') }),
+  z.object({ type: z.literal('forget-image') }),
   z.object({ type: z.literal('set-settings'), settings: settingsSchema }),
   z.object({ type: z.literal('set-overlays'), overlays: overlaysSchema }),
   z.object({
@@ -51,6 +53,10 @@ export interface EngineState {
   settings: StudioSettings;
   output: OutputSettings;
   playback: Playback | null;
+  /** Shape of the source in pixels, once known. Null for sources drawn to fill the output. */
+  sourceSize: { width: number; height: number } | null;
+  /** Name of the picture kept on this computer, which can be opened again without its file. */
+  savedImage: string | null;
   overlays: Overlay[];
   /** Overlays whose file is gone, so nothing can be drawn for them. */
   missingOverlays: string[];

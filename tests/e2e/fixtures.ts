@@ -196,3 +196,17 @@ export const openPanel = async (studio: Page) => {
   await expect(panel.getByLabel('Fonte')).toBeEnabled();
   return panel;
 };
+
+/** 400 × 400 picture: left half red, right half blue. */
+export async function halves(page: Page) {
+  const bytes = await page.evaluate(async () => {
+    const canvas = new OffscreenCanvas(400, 400);
+    const ctx = canvas.getContext('2d') as OffscreenCanvasRenderingContext2D;
+    ctx.fillStyle = '#e01010';
+    ctx.fillRect(0, 0, 200, 400);
+    ctx.fillStyle = '#1010e0';
+    ctx.fillRect(200, 0, 200, 400);
+    return [...new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer())];
+  });
+  return { name: 'halves.png', mimeType: 'image/png', buffer: Buffer.from(bytes) };
+}
