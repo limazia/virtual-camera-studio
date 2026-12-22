@@ -74,7 +74,11 @@ try {
         new Promise<void>((resolve) => {
           const port = chrome.runtime.connect({ name: 'studio' });
           port.onMessage.addListener(({ state }) => {
-            if (state.gestures.enabled === on) return resolve();
+            if (state.gestures.enabled === on) {
+              // Left open, it would undo the next change.
+              port.disconnect();
+              return resolve();
+            }
             port.postMessage({
               type: 'set-gestures',
               gestures: { ...state.gestures, enabled: on },
@@ -113,6 +117,8 @@ try {
         }, 0);
       return `${Math.round((total / elapsed) * 100)}%`;
     };
+    // Only the test pattern carries the time that a delay is read from.
+    const timed = picture === 'pattern';
     const delays = samples.flatMap((sample) => sample.delays);
     const memory = run('ps', ['-o', 'rss=', '-p', after.map(({ id }) => id).join(',')])
       .trim()
@@ -124,8 +130,8 @@ try {
     rows.push({
       output: `${resolution} ${frameRate} ${picture}`,
       fps: Math.round((samples.reduce((s, { frames }) => s + frames, 0) / elapsed) * 10) / 10,
-      'delay p50 ms': percentile(delays, 0.5),
-      'delay p95 ms': percentile(delays, 0.95),
+      'delay p50 ms': timed ? percentile(delays, 0.5) : 'unknown',
+      'delay p95 ms': timed ? percentile(delays, 0.95) : 'unknown',
       'CPU, all processes': cpu(() => true),
       'CPU, GPU process': cpu((type) => type === 'GPU'),
       'memory MB': Math.round(memory / 1024),
