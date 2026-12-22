@@ -1,3 +1,26 @@
+## [1.1.0](https://github.com/limazia/virtual-camera-studio/compare/v1.0.0...v1.1.0) (2026-12-22)
+
+### ✨ Recursos
+
+* **gestures:** recognize hand gestures and draw effects in the engine ([fa0f958](https://github.com/limazia/virtual-camera-studio/commit/fa0f9581b75faa1544b01764cf2497b28a2181ad))
+* **sources:** frame the picture by dragging and remember the last image ([8cba431](https://github.com/limazia/virtual-camera-studio/commit/8cba43181dcaeaf8513837c5775787dd82f01837))
+* **ui:** add gesture controls to the studio and side panel ([bd8741d](https://github.com/limazia/virtual-camera-studio/commit/bd8741d17337ccf1cb167c8e9ff983e606228fee))
+
+### 🐛 Correções de Bugs
+
+* **layers:** separate the layer name from its action buttons ([874c02d](https://github.com/limazia/virtual-camera-studio/commit/874c02d24d611ee0185901bb942a9de3520d19c6))
+* **ui:** align the select arrow with the field padding ([4f3b0f0](https://github.com/limazia/virtual-camera-studio/commit/4f3b0f0c2753b8f2fef1bafc97926e2436441e30))
+* **ui:** show field focus on the border instead of a ring ([9e341ed](https://github.com/limazia/virtual-camera-studio/commit/9e341edda40d7308a8c8ab495dcc2f823e01186d))
+
+### 📚 Documentação
+
+* **readme:** add an animated product demo ([da4bb17](https://github.com/limazia/virtual-camera-studio/commit/da4bb1797118f340dd69773241df51d37f684f4a))
+* **readme:** state what a permitted site can do with the camera ([6a1cf8c](https://github.com/limazia/virtual-camera-studio/commit/6a1cf8ce6ac52e112c4d57227c84122d50b85fd6))
+
+### 🔨 Refatoração de Código
+
+* **ui:** move theme selection into the settings dialog ([966a1e6](https://github.com/limazia/virtual-camera-studio/commit/966a1e63a11e45df087df6f496f7e2dac9a54995))
+
 ## 1.0.0 (2026-12-22)
 
 ### ✨ Recursos

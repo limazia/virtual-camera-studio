@@ -1,6 +1,6 @@
 {
   "name": "virtual-camera-studio",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "Virtual camera for the browser, ready for real-time tracking",
