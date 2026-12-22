@@ -1,4 +1,5 @@
 import type { Playback, PlaybackAction } from '../messaging/studio-protocol';
+import { readBitmap } from '../shared/bitmap';
 import { StudioError } from '../shared/errors';
 import { framesOf, type SourceHandle } from './handle';
 
@@ -7,17 +8,7 @@ const MAX_IMAGE_SIDE = 4096;
 
 export async function openImage(file: File): Promise<SourceHandle> {
   try {
-    let bitmap = await createImageBitmap(file);
-    const scale = MAX_IMAGE_SIDE / Math.max(bitmap.width, bitmap.height);
-    if (scale < 1) {
-      const large = bitmap;
-      bitmap = await createImageBitmap(large, {
-        resizeWidth: Math.max(1, Math.round(large.width * scale)),
-        resizeHeight: Math.max(1, Math.round(large.height * scale)),
-        resizeQuality: 'high',
-      });
-      large.close();
-    }
+    const bitmap = await readBitmap(file, MAX_IMAGE_SIDE);
     // The pipeline owns the bitmap from here.
     return { picture: { kind: 'image', bitmap }, close: () => {} };
   } catch (cause) {

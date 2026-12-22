@@ -2,7 +2,7 @@ import { z } from '../messaging/zod';
 import type { StudioErrorCode } from './errors';
 
 export const MAX_TEXT_LENGTH = 120;
-const color = z.string().regex(/^#[0-9a-f]{6}$/i);
+export const colorSchema = z.string().regex(/^#[0-9a-f]{6}$/i);
 
 export const sourceSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('webcam'), deviceId: z.string().min(1).max(256) }),
@@ -11,8 +11,8 @@ export const sourceSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('text'),
     text: z.string().max(MAX_TEXT_LENGTH),
-    color,
-    background: color,
+    color: colorSchema,
+    background: colorSchema,
   }),
   z.object({ kind: z.literal('pattern') }),
 ]);

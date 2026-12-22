@@ -6,6 +6,7 @@ import {
   type StudioCommand,
   type StudioEvent,
 } from '../messaging/studio-protocol';
+import type { Overlay } from '../shared/overlay';
 import { DEFAULT_SETTINGS } from '../shared/settings';
 import type { SourceHandle } from '../sources/handle';
 import { Engine } from './engine';
@@ -15,10 +16,21 @@ const handle = vi.hoisted(() => ({
   close: vi.fn(),
   adapt: vi.fn(),
 }));
+const files = vi.hoisted(() => ({
+  load: vi.fn(),
+  read: vi.fn(async (id: string) => (id === 'gone' ? undefined : new Blob([id]))),
+  remove: vi.fn(async () => {}),
+}));
+vi.mock('../storage/overlay-files', () => ({
+  readOverlayFile: files.read,
+  deleteOverlayFile: files.remove,
+  keepOverlayFiles: async () => {},
+}));
 vi.mock('./pipeline', () => ({
   Pipeline: class {
     update() {}
     show() {}
+    loadOverlay = files.load;
   },
 }));
 vi.mock('../sources/open', () => ({ openSource: async (): Promise<SourceHandle> => handle }));
@@ -31,6 +43,8 @@ let engine: Engine;
 beforeEach(async () => {
   handle.close.mockClear();
   handle.adapt.mockClear();
+  files.load.mockClear();
+  files.remove.mockClear();
   engine = new Engine(
     ORIGIN,
     {
@@ -38,6 +52,7 @@ beforeEach(async () => {
       settings: DEFAULT_SETTINGS,
       source: null,
       webcam: null,
+      overlays: [],
     },
     ['https://meet.google.com/*', 'https://teams.microsoft.com/*'],
   );
@@ -79,5 +94,37 @@ describe('Engine', () => {
     expect(handle.adapt).not.toHaveBeenCalled();
     send({ type: 'set-settings', settings: { ...DEFAULT_SETTINGS, frameRate: 60 } });
     expect(handle.adapt).toHaveBeenCalledWith(expect.objectContaining({ frameRate: 60 }));
+  });
+
+  const image = (id: string, change: Partial<Overlay> = {}) =>
+    ({
+      kind: 'image',
+      id,
+      name: id,
+      aspect: 1,
+      x: 0.5,
+      y: 0.5,
+      size: 30,
+      opacity: 100,
+      visible: true,
+      ...change,
+    }) as Overlay;
+
+  it('reads the file of an overlay once and deletes it with the overlay', async () => {
+    send({ type: 'set-overlays', overlays: [image('a')] });
+    await vi.waitFor(() => expect(files.load).toHaveBeenCalledWith('a', expect.any(Blob)));
+    send({ type: 'set-overlays', overlays: [image('a', { x: 0.2 })] });
+    expect(state.overlays[0]?.x).toBe(0.2);
+    expect(files.remove).not.toHaveBeenCalled();
+    send({ type: 'set-overlays', overlays: [] });
+    expect(files.remove).toHaveBeenCalledWith('a');
+    expect(files.load).toHaveBeenCalledOnce();
+  });
+
+  it('reports an overlay whose file is gone until it is removed', async () => {
+    send({ type: 'set-overlays', overlays: [image('gone')] });
+    await vi.waitFor(() => expect(state.missingOverlays).toEqual(['gone']));
+    send({ type: 'set-overlays', overlays: [] });
+    expect(state.missingOverlays).toEqual([]);
   });
 });

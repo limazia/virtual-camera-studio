@@ -1,11 +1,13 @@
 import type { PipelineStats } from '../messaging/studio-protocol';
 import type { OutputSettings } from '../shared/constants';
+import type { Overlay } from '../shared/overlay';
 import type { Look } from '../shared/settings';
 import type { TextSource } from '../shared/source';
 
 export interface PipelineState {
   output: OutputSettings;
   look: Look;
+  overlays: readonly Overlay[];
   running: boolean;
   previewActive: boolean;
   programActive: boolean;
@@ -29,6 +31,7 @@ export type PipelineMessage =
       state: PipelineState;
     }
   | { type: 'update'; state: PipelineState }
-  | { type: 'picture'; picture: Picture };
+  | { type: 'picture'; picture: Picture }
+  | { type: 'overlay-file'; id: string; file: Blob };
 
 export type PipelineReport = PipelineStats;

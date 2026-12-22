@@ -171,3 +171,28 @@ export const startCamera = (page: Page) =>
 export const stopCamera = (page: Page) =>
   page.getByRole('button', { name: 'Parar câmera' }).click();
 export const stage = (page: Page) => page.getByRole('region', { name: 'Preview' });
+
+/** Colour name at a point of the picture, given as fractions of its size. */
+export const colorAt = (page: Page, x: number, y: number) =>
+  page.evaluate(
+    ([fx, fy]) => {
+      const video = document.querySelector('video');
+      const ctx = new OffscreenCanvas(1, 1).getContext('2d');
+      if (!video?.videoWidth || !ctx) return 'none';
+      ctx.drawImage(video, video.videoWidth * fx, video.videoHeight * fy, 1, 1, 0, 0, 1, 1);
+      const [r = 0, g = 0, b = 0] = ctx.getImageData(0, 0, 1, 1).data;
+      if (Math.max(r, g, b) < 50) return 'black';
+      if (r > 130 && g < 90 && b < 90) return 'red';
+      if (b > 130 && r < 90 && g < 90) return 'blue';
+      return `${r},${g},${b}`;
+    },
+    [x, y] as const,
+  );
+
+export const openPanel = async (studio: Page) => {
+  const panel = await studio.context().newPage();
+  await panel.setViewportSize({ width: 360, height: 800 });
+  await panel.goto(studio.url().replace('studio.html', 'sidepanel.html'));
+  await expect(panel.getByLabel('Fonte')).toBeEnabled();
+  return panel;
+};

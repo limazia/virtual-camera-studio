@@ -1,6 +1,9 @@
+import { useState } from 'react';
 import { Notices, StartButton, Stats } from '@/src/ui/controls';
 import { useEngine, useHash } from '@/src/ui/hooks';
 import { Inspector } from '@/src/ui/inspector';
+import { LayerEditor } from '@/src/ui/layer-editor';
+import { Layers } from '@/src/ui/layers';
 import { SOURCES, WEBCAM_REQUEST } from '@/src/ui/messages';
 import { SettingsDialog } from '@/src/ui/settings-dialog';
 import { SourceControls } from '@/src/ui/source-controls';
@@ -20,6 +23,7 @@ export function Studio() {
   const { state } = view;
   const sources = useSourceActions(state);
   const { theme, dark, choose } = useTheme();
+  const [layer, setLayer] = useState<string | null>(null);
   const webcamAsked = useHash() === WEBCAM_REQUEST && sources.webcams.length === 0;
 
   return (
@@ -58,6 +62,16 @@ export function Studio() {
             view={view}
             previewWidth={PREVIEW_WIDTH}
             onChoose={sources.choose}
+            editor={
+              state && (
+                <LayerEditor
+                  overlays={state.overlays}
+                  output={state.output}
+                  selected={layer}
+                  onSelect={setLayer}
+                />
+              )
+            }
             className="max-sm:sticky max-sm:top-0 max-sm:z-10 max-sm:rounded-none max-sm:border-x-0 max-sm:border-t-0"
           />
           <div className="flex flex-col gap-3 max-sm:p-4">
@@ -86,6 +100,7 @@ export function Studio() {
           aria-label="Ajustes"
           className="flex flex-col gap-3 bg-card px-4 pt-2 pb-4 max-wide:border-t max-sm:order-2 sm:max-wide:col-span-2 sm:max-wide:grid sm:max-wide:grid-cols-2 sm:max-wide:gap-8 wide:border-l"
         >
+          {state && <Layers state={state} selected={layer} onSelect={setLayer} />}
           {state && <Inspector settings={state.settings} />}
         </aside>
       </div>

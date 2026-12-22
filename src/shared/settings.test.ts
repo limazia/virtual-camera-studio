@@ -17,7 +17,13 @@ describe('toOutput', () => {
 
 describe('parseSavedState', () => {
   it('falls back to defaults on missing or damaged data', () => {
-    const fallback = { version: 1, settings: DEFAULT_SETTINGS, source: null, webcam: null };
+    const fallback = {
+      version: 1,
+      settings: DEFAULT_SETTINGS,
+      source: null,
+      webcam: null,
+      overlays: [],
+    };
     for (const value of [undefined, 'x', { version: 9 }, { version: 1, settings: { ratio: 3 } }]) {
       expect(parseSavedState(value)).toEqual(fallback);
     }

@@ -58,11 +58,14 @@ export function Stage({
   view,
   previewWidth,
   onChoose,
+  editor,
   className,
 }: {
   view: EngineView;
   previewWidth: number;
   onChoose: (kind: SourceKind) => void;
+  /** Tools laid over the picture while there is one. */
+  editor?: ReactNode;
   className?: string;
 }) {
   const { state, failed, generation } = view;
@@ -79,7 +82,7 @@ export function Stage({
   const right = switching || (broken ? 'O site vê "Fonte interrompida"' : seen);
   const kind = state?.source?.kind;
 
-  const overlay = (() => {
+  const cover = (() => {
     if (failed) {
       return (
         <Message
@@ -161,7 +164,7 @@ export function Stage({
           aria-label="Imagem da câmera"
           className="size-full object-contain"
         />
-        {overlay}
+        {cover ?? editor}
       </div>
     </section>
   );

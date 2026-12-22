@@ -39,6 +39,10 @@ export class Pipeline {
     this.post({ type: 'picture', picture }, transfer);
   }
 
+  loadOverlay(id: string, file: Blob): void {
+    this.post({ type: 'overlay-file', id, file });
+  }
+
   private post(message: PipelineMessage, transfer: Transferable[] = []): void {
     this.worker.postMessage(message, transfer);
   }

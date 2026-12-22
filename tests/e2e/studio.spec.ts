@@ -1,7 +1,9 @@
 import type { Page, Worker } from '@playwright/test';
 import {
   chooseSource,
+  colorAt,
   expect,
+  openPanel,
   openVirtualCamera,
   picture,
   sourceButton,
@@ -10,23 +12,6 @@ import {
   stopCamera,
   test,
 } from './fixtures';
-
-/** Colour name at a point of the picture, given as fractions of its size. */
-const colorAt = (page: Page, x: number, y: number) =>
-  page.evaluate(
-    ([fx, fy]) => {
-      const video = document.querySelector('video');
-      const ctx = new OffscreenCanvas(1, 1).getContext('2d');
-      if (!video?.videoWidth || !ctx) return 'none';
-      ctx.drawImage(video, video.videoWidth * fx, video.videoHeight * fy, 1, 1, 0, 0, 1, 1);
-      const [r = 0, g = 0, b = 0] = ctx.getImageData(0, 0, 1, 1).data;
-      if (Math.max(r, g, b) < 50) return 'black';
-      if (r > 130 && g < 90 && b < 90) return 'red';
-      if (b > 130 && r < 90 && g < 90) return 'blue';
-      return `${r},${g},${b}`;
-    },
-    [x, y] as const,
-  );
 
 const size = (page: Page) =>
   page.evaluate(() => {
@@ -246,14 +231,6 @@ const savedSource = (worker: Worker) =>
     );
     return studio?.source?.kind ?? null;
   });
-
-const openPanel = async (studio: Page) => {
-  const panel = await studio.context().newPage();
-  await panel.setViewportSize({ width: 360, height: 800 });
-  await panel.goto(studio.url().replace('studio.html', 'sidepanel.html'));
-  await expect(panel.getByLabel('Fonte')).toBeEnabled();
-  return panel;
-};
 
 test('never brings the webcam back after another choice', async ({
   context,

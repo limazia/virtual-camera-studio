@@ -7,8 +7,9 @@ Extensão do Chrome que oferece uma câmera virtual em qualquer site que use câ
 - **Fontes:** webcam, vídeo local, imagem, tela, janela, quadro de texto e padrão de teste.
 - **Saída:** 480p, 720p ou 1080p; 24, 30 ou 60 quadros por segundo; 16:9, 4:3, 1:1 ou 9:16.
 - **Imagem:** encaixe, espelhar, girar, brilho, contraste e saturação.
+- **Camadas:** até 8 textos, imagens ou GIFs por cima de qualquer fonte, inclusive da webcam. Arraste no preview para posicionar e puxe o canto para mudar o tamanho.
 - **Vídeo:** reproduzir, pausar, reiniciar e repetir.
-- **Durante a chamada:** Side Panel com preview e controles. O estúdio pode ficar fechado.
+- **Durante a chamada:** Side Panel com preview e controles, inclusive para mostrar e esconder camadas. O estúdio pode ficar fechado.
 
 ## Instalar
 
@@ -46,12 +47,14 @@ O Meet e outros sites espelham só o seu próprio preview, como em qualquer webc
 - A extensão roda em todos os sites `https://` para a câmera aparecer sozinha. Ela só altera as funções de câmera da página e não lê o conteúdo.
 - Um site sem permissão de câmera no Chrome não vê esta câmera. Com permissão, só recebe vídeo se a selecionar.
 - Para limitar os sites, abra os detalhes da extensão em `chrome://extensions` e mude **Acesso ao site**.
+- As imagens e os GIFs das camadas ficam salvos só neste computador, até você apagar a camada.
 
 ## Limitações
 
 - Só existe dentro do Chrome. Não aparece nos apps instalados do Teams e do Zoom, no FaceTime nem em outros navegadores. Veja a avaliação de Native Messaging em [ARCHITECTURE.md](ARCHITECTURE.md).
 - Só vídeo. O microfone continua sendo o que você escolhe no site.
-- Arquivos e capturas precisam ser escolhidos de novo depois que o Chrome reinicia, ou quando o estúdio fecha com a câmera parada.
+- Vídeos, imagens e capturas usados como fonte precisam ser escolhidos de novo depois que o Chrome reinicia, ou quando o estúdio fecha com a câmera parada.
+- Cada arquivo de camada pode ter até 10 MB.
 - Confirmado em chamada de verdade só no Google Meet. Os outros sites usam a mesma API do navegador, mas ainda precisam de confirmação.
 - Um site pode mudar, ou recusar câmeras virtuais, e exigir ajustes na extensão.
 - Uma versão futura do Chrome pode passar a pedir permissão de rede local para a conexão interna.

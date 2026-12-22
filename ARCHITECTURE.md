@@ -9,7 +9,7 @@ Página do site: page-camera (MAIN) <-> page-bridge (ISOLATED) <-> sinalização
 
 Service worker: cria e fecha o motor, confere o acesso aos sites
 
-Motor: fonte -> ajustes -> tracking (opcional) -> saída
+Motor: fonte -> ajustes -> tracking (opcional) -> camadas -> saída
 ```
 
 ## Partes
@@ -43,7 +43,9 @@ Motor: fonte -> ajustes -> tracking (opcional) -> saída
 
 **Estado só no motor.** A interface o assina com `useSyncExternalStore`, por isso não há Zustand. O motor não acessa `chrome.storage`: a interface salva o que o motor informa, nunca o próprio clique, para duas páginas abertas não se desfazerem. O service worker entrega o estado salvo ao criar o motor.
 
-**WebCodecs só pelo `VideoFrame`.** O WebRTC já codifica.
+**WebCodecs só pelo `VideoFrame` e pelo `ImageDecoder`.** O WebRTC já codifica. O `ImageDecoder` abre os GIFs das camadas um quadro por vez, porque um GIF inteiro decodificado pode ocupar gigabytes.
+
+**Camadas desenhadas no worker, por último.** Preview e site recebem a mesma imagem, os ajustes da fonte não afetam as camadas, e o tracker só vê a fonte. A posição é uma fração da saída, por isso resiste à troca de resolução e proporção. A lista é salva com as configurações. Os arquivos ficam no IndexedDB da extensão: a interface grava o arquivo antes de avisar o motor, e só o motor lê e apaga.
 
 **Todos os sites, sem lista.** O manifesto declara os scripts para todo endereço `https://`, inclusive em frames, porque algumas chamadas rodam dentro de um. A primeira versão pedia acesso site por site; a troca foi decisão do usuário, para a câmera aparecer sozinha. O custo é um aviso de acesso amplo na instalação e uma análise mais rigorosa na Chrome Web Store. Em troca, o controle passa a ser a permissão de câmera: sem ela, o site não vê a câmera nem recebe o id. Os scripts são pequenos (cerca de 9 kB) e não carregam o Zod, que fica no motor. `src/shared/sites.ts` só guarda nomes para a interface.
 

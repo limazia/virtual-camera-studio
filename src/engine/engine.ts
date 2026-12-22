@@ -10,6 +10,7 @@ import {
   studioCommandSchema,
 } from '../messaging/studio-protocol';
 import { MAX_CONSUMERS } from '../shared/constants';
+import type { Overlay } from '../shared/overlay';
 import type { SavedState } from '../shared/saved-state';
 import { type StudioSettings, toOutput } from '../shared/settings';
 import { isAllowed } from '../shared/sites';
@@ -17,6 +18,7 @@ import { type FileSource, summarize } from '../shared/source';
 import type { SourceHandle } from '../sources/handle';
 import { openSource } from '../sources/open';
 import { SourceManager } from '../sources/source-manager';
+import { deleteOverlayFile, keepOverlayFiles, readOverlayFile } from '../storage/overlay-files';
 import { CameraSender } from '../transport/sender';
 import { Pipeline } from './pipeline';
 
@@ -41,7 +43,7 @@ export class Engine {
 
   constructor(
     private readonly extensionOrigin: string,
-    { settings, source }: SavedState,
+    { settings, source, overlays }: SavedState,
     /** Match patterns of the sites the browser lets this extension reach. */
     private allowed: readonly string[],
   ) {
@@ -56,6 +58,8 @@ export class Engine {
       settings,
       output: toOutput(settings),
       playback: null,
+      overlays,
+      missingOverlays: [],
       stats: { frameRate: 0, processingMs: 0, dropped: 0 },
     };
     this.pipeline = new Pipeline(this.pipelineState(), (stats) => {
@@ -79,6 +83,8 @@ export class Engine {
       },
     );
     if (source) this.sources.select(source);
+    void keepOverlayFiles(overlays.map(({ id }) => id)).catch(() => {});
+    for (const overlay of overlays) void this.loadOverlay(overlay);
     this.scheduleIdleClose();
   }
 
@@ -139,6 +145,9 @@ export class Engine {
       case 'set-settings':
         this.applySettings(command.settings);
         break;
+      case 'set-overlays':
+        this.setOverlays(command.overlays);
+        break;
       case 'playback':
         this.handle?.player?.control(command.action);
     }
@@ -160,6 +169,31 @@ export class Engine {
       this.handle?.adapt?.(output);
     }
     this.refresh();
+  }
+
+  private setOverlays(overlays: Overlay[]): void {
+    const previous = this.state.overlays;
+    const without = (list: Overlay[]) => (overlay: Overlay) =>
+      list.every(({ id }) => id !== overlay.id);
+    const removed = previous.filter(without(overlays));
+    const missingOverlays = this.state.missingOverlays.filter((id) =>
+      overlays.some((overlay) => overlay.id === id),
+    );
+    this.state = { ...this.state, overlays, missingOverlays };
+    this.refresh();
+    for (const overlay of overlays.filter(without(previous))) void this.loadOverlay(overlay);
+    for (const { kind, id } of removed) {
+      if (kind === 'image') void deleteOverlayFile(id).catch(() => {});
+    }
+  }
+
+  private async loadOverlay({ kind, id }: Overlay): Promise<void> {
+    if (kind !== 'image') return;
+    const file = await readOverlayFile(id).catch(() => undefined);
+    if (file) return this.pipeline.loadOverlay(id, file);
+    if (this.state.overlays.every((overlay) => overlay.id !== id)) return;
+    this.state = { ...this.state, missingOverlays: [...this.state.missingOverlays, id] };
+    this.broadcast();
   }
 
   private connectConsumer(port: Port, kind: Consumer['kind']): void {
@@ -220,6 +254,7 @@ export class Engine {
     return {
       output: this.state.output,
       look: this.state.settings,
+      overlays: this.state.overlays,
       running: this.state.running,
       previewActive: this.count('preview') > 0,
       programActive: this.count('site') > 0,

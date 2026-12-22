@@ -1,6 +1,6 @@
 import type { Look } from '../shared/settings';
 
-interface Size {
+export interface Size {
   width: number;
   height: number;
 }

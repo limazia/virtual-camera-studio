@@ -1,4 +1,5 @@
 import { z } from '../messaging/zod';
+import { type Overlay, parseOverlays } from './overlay';
 import { DEFAULT_SETTINGS, type StudioSettings, settingsSchema } from './settings';
 import { type Source, sourceSchema } from './source';
 
@@ -8,12 +9,15 @@ export interface SavedState {
   source: Source | null;
   /** The webcam used last, so that coming back to it needs no new choice. */
   webcam: string | null;
+  /** Drawn over any source. Their files are kept apart, by overlay id. */
+  overlays: Overlay[];
 }
 
 const envelope = z.object({
   version: z.literal(1),
   settings: z.unknown().optional(),
   source: z.unknown().optional(),
+  overlays: z.unknown().optional(),
   webcam: z.string().max(256).nullable().catch(null),
 });
 
@@ -29,5 +33,6 @@ export function parseSavedState(value: unknown): SavedState {
     settings: settings.success ? settings.data : DEFAULT_SETTINGS,
     source: resumable ? source.data : null,
     webcam: saved?.webcam ?? null,
+    overlays: parseOverlays(saved?.overlays),
   };
 }

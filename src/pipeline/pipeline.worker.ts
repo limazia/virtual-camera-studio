@@ -2,6 +2,8 @@ import { createTracker } from '../tracking/active';
 import { TrackingStage } from '../tracking/stage';
 import { nextTick } from './clock';
 import { drawSource } from './compositor';
+import { OverlayPictures } from './overlay-pictures';
+import { drawOverlays } from './overlays';
 import { drawCard } from './scenes';
 import { FrameSink } from './sink';
 import type {
@@ -26,6 +28,8 @@ const ctx = canvas.getContext('2d', { alpha: false }) as OffscreenCanvasRenderin
 const adapter = createTracker();
 const tracking =
   adapter && new TrackingStage(adapter, (error) => console.error('Tracking failed', error));
+
+const overlayPictures = new OverlayPictures();
 
 let startMs = 0;
 let index = 0;
@@ -76,6 +80,12 @@ function emitSource(nowMs: number): void {
   preview.offer(frame);
 }
 
+/** Overlays go on last, so a tracker only ever sees the source. */
+function emitComposed(nowMs: number): void {
+  drawOverlays(ctx, state.overlays, (id) => overlayPictures.at(id, nowMs));
+  emitSource(nowMs);
+}
+
 function render(nowMs: number): void {
   if (state.previewActive || (state.programActive && state.running)) {
     if (!latest && still.kind === 'card') {
@@ -83,8 +93,8 @@ function render(nowMs: number): void {
       emitSource(nowMs);
     } else {
       drawSource(ctx, latest ?? (still as StillPicture), state.look, index);
-      if (tracking) tracking.run(ctx, capture(nowMs), () => emitSource(nowMs));
-      else emitSource(nowMs);
+      if (tracking) tracking.run(ctx, capture(nowMs), () => emitComposed(nowMs));
+      else emitComposed(nowMs);
     }
   }
   const standbyEvery = Math.round(state.output.frameRate / STANDBY_FPS);
@@ -125,6 +135,7 @@ function apply(next: PipelineState): void {
   const { width, height, frameRate } = next.output;
   const rateChanged = state?.output.frameRate !== frameRate;
   state = next;
+  overlayPictures.keep(next.overlays.map(({ id }) => id));
   if (canvas.width !== width) canvas.width = width;
   if (canvas.height !== height) canvas.height = height;
   preview.active = state.previewActive;
@@ -144,6 +155,10 @@ function apply(next: PipelineState): void {
 self.onmessage = ({ data }: MessageEvent<PipelineMessage>) => {
   if (data.type === 'picture') {
     void show(data.picture).catch(() => {});
+    return;
+  }
+  if (data.type === 'overlay-file') {
+    void overlayPictures.load(data.id, data.file);
     return;
   }
   if (data.type === 'init') {

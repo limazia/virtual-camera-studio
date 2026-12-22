@@ -1,4 +1,5 @@
 import type { TextSource } from '../shared/source';
+import { wrap } from './text';
 
 type Context = OffscreenCanvasRenderingContext2D;
 
@@ -49,19 +50,6 @@ export function drawCard(ctx: Context, text: string): void {
   ctx.textBaseline = 'middle';
   ctx.font = `600 ${Math.round(height * 0.07)}px system-ui, sans-serif`;
   ctx.fillText(text, width / 2, height / 2);
-}
-
-function wrap(ctx: Context, text: string, maxWidth: number): string[] {
-  const lines: string[] = [];
-  let line = '';
-  for (const word of text.split(/\s+/)) {
-    const longer = line ? `${line} ${word}` : word;
-    if (line && ctx.measureText(longer).width > maxWidth) {
-      lines.push(line);
-      line = word;
-    } else line = longer;
-  }
-  return [...lines, line];
 }
 
 /** Uses the largest size at which the whole message fits. */

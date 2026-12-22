@@ -4,6 +4,7 @@ import { browser } from 'wxt/browser';
 import type { SourceKind } from '@/src/shared/source';
 import { Notices, StartButton, Stats } from '@/src/ui/controls';
 import { useEngine } from '@/src/ui/hooks';
+import { LayerSwitches } from '@/src/ui/layers';
 import { SOURCES, WEBCAM_REQUEST } from '@/src/ui/messages';
 import { Button } from '@/src/ui/primitives/button';
 import { fieldClass } from '@/src/ui/primitives/field';
@@ -81,6 +82,7 @@ export function SidePanel() {
             />
           </div>
         )}
+        {state && <LayerSwitches overlays={state.overlays} />}
         <Button onClick={() => void openStudio()}>
           <ExternalLink aria-hidden />
           Abrir estúdio

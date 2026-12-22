@@ -5,7 +5,7 @@ import { ROTATIONS } from '../shared/settings';
 import { MAX_TEXT_LENGTH, type SourceKind, type TextSource } from '../shared/source';
 import { engine } from './engine-store';
 import { Button } from './primitives/button';
-import { fieldClass } from './primitives/field';
+import { ColorField, fieldClass } from './primitives/field';
 
 /** A list cannot choose its current item again, which these sources need. */
 const REPICK: Partial<Record<SourceKind, string>> = {
@@ -52,14 +52,7 @@ function TextFields({ source }: { source: TextSource }) {
     engine.setSource(next);
   };
   const color = (label: string, key: 'color' | 'background') => (
-    <input
-      type="color"
-      aria-label={label}
-      title={label}
-      value={draft[key]}
-      onChange={(event) => change({ [key]: event.target.value })}
-      className="focus-ring size-11 shrink-0 cursor-pointer rounded-md border border-input bg-card p-1"
-    />
+    <ColorField label={label} value={draft[key]} onChange={(next) => change({ [key]: next })} />
   );
   return (
     <>

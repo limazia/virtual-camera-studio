@@ -1,5 +1,6 @@
 import type { OutputSettings } from '../shared/constants';
 import type { StudioErrorCode } from '../shared/errors';
+import { type Overlay, overlaysSchema } from '../shared/overlay';
 import { type StudioSettings, settingsSchema } from '../shared/settings';
 import {
   type FailedSwitch,
@@ -15,6 +16,7 @@ export const studioCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('set-source'), source: sourceSchema }),
   z.object({ type: z.literal('retry-source') }),
   z.object({ type: z.literal('set-settings'), settings: settingsSchema }),
+  z.object({ type: z.literal('set-overlays'), overlays: overlaysSchema }),
   z.object({
     type: z.literal('playback'),
     action: z.enum(['play', 'pause', 'restart', 'loop-on', 'loop-off']),
@@ -49,6 +51,9 @@ export interface EngineState {
   settings: StudioSettings;
   output: OutputSettings;
   playback: Playback | null;
+  overlays: Overlay[];
+  /** Overlays whose file is gone, so nothing can be drawn for them. */
+  missingOverlays: string[];
   stats: PipelineStats;
 }
 

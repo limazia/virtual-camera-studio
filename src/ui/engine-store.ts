@@ -7,6 +7,7 @@ import {
   type StudioCommand,
   type StudioEvent,
 } from '../messaging/studio-protocol';
+import type { Overlay } from '../shared/overlay';
 import type { SavedState } from '../shared/saved-state';
 import type { StudioSettings } from '../shared/settings';
 import type { FileSource, Source } from '../shared/source';
@@ -49,8 +50,8 @@ class EngineStore {
 
   async connect(): Promise<void> {
     try {
-      const { settings, source, webcam } = await loadSavedState();
-      this.saved = { settings, source, webcam };
+      const { settings, source, webcam, overlays } = await loadSavedState();
+      this.saved = { settings, source, webcam, overlays };
       if ((await ensureEngine()) !== true) throw new Error('The engine did not start');
       const port = browser.runtime.connect({ name: STUDIO_PORT });
       this.port = port;
@@ -87,6 +88,14 @@ class EngineStore {
     this.send({ type: 'set-settings', settings });
   }
 
+  setOverlays(change: (overlays: Overlay[]) => Overlay[]): void {
+    const { state } = this.view;
+    if (!state) return;
+    const overlays = change(state.overlays);
+    this.publish({ state: { ...state, overlays } });
+    this.send({ type: 'set-overlays', overlays });
+  }
+
   setSource(source: Source): void {
     this.send({ type: 'set-source', source });
   }
@@ -108,13 +117,14 @@ class EngineStore {
    * The engine cannot reach storage, so its pages save what it reports. Saving the engine's
    * state, not this page's last click, keeps two open pages from undoing each other.
    */
-  private save({ settings, source, opening }: EngineState): void {
+  private save({ settings, source, opening, overlays }: EngineState): void {
     const waiting = opening !== null && source === null;
     const next = {
       settings,
       // Files cannot be opened again later, so nothing is resumed after one.
       source: waiting ? (this.saved?.source ?? null) : source && 'name' in source ? null : source,
       webcam: source?.kind === 'webcam' ? source.deviceId : this.lastWebcam,
+      overlays,
     };
     if (JSON.stringify(next) === JSON.stringify(this.saved)) return;
     this.saved = next;

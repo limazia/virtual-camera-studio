@@ -1,4 +1,4 @@
-import { type ReactNode, useId } from 'react';
+import { useId } from 'react';
 import type { EngineState } from '../messaging/studio-protocol';
 import {
   DEFAULT_IMAGE,
@@ -8,31 +8,10 @@ import {
   type StudioSettings,
 } from '../shared/settings';
 import { engine } from './engine-store';
+import { Group, rowClass } from './group';
 import { Button } from './primitives/button';
 import { Slider } from './primitives/slider';
 import { ToggleGroup, ToggleGroupItem } from './primitives/toggle-group';
-
-const rowClass = 'grid min-h-12 items-center gap-2 text-sm';
-
-function Group({
-  title,
-  action,
-  children,
-}: {
-  title: string;
-  action?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <section>
-      <div className="flex min-h-11 items-center justify-between gap-3">
-        <h2 className="font-semibold">{title}</h2>
-        {action}
-      </div>
-      {children}
-    </section>
-  );
-}
 
 function Choice<T extends string | number>({
   label,
