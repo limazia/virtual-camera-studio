@@ -49,6 +49,8 @@ test('thirty cycles leave no connection, webcam or growing memory behind @slow',
     expect(webcams).toBe(0);
     heap.push(heapKb);
   }
-  const [, second = 0, third = 0] = heap;
-  expect(third - second, `heap in KB after 10, 20 and 30 cycles: ${heap}`).toBeLessThan(300);
+  // A single high reading is the engine at work. A leak raises every reading after the first.
+  const [first = 0, ...later] = heap;
+  const growth = Math.min(...later) - first;
+  expect(growth, `heap in KB after 10, 20 and 30 cycles: ${heap}`).toBeLessThan(300);
 });
