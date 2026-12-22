@@ -185,6 +185,18 @@ test('can be operated by keyboard and remembers the theme', async ({ openStudio 
   await expect(studio.locator('html')).toHaveAttribute('data-theme', 'dark');
 });
 
+test('changes the theme of every page from the side panel', async ({ openStudio }) => {
+  const studio = await openStudio();
+  const panel = await openPanel(studio);
+  await panel.getByRole('button', { name: 'Configurações' }).click();
+  const dialog = panel.getByRole('dialog', { name: 'Configurações' });
+  for (const theme of ['dark', 'light']) {
+    await dialog.getByLabel('Tema').selectOption(theme);
+    await expect(panel.locator('html')).toHaveAttribute('data-theme', theme);
+    await expect(studio.locator('html')).toHaveAttribute('data-theme', theme);
+  }
+});
+
 test.describe('screen capture', () => {
   // Accepts Chrome's picker on its own. The real picker is part of the manual script.
   test.use({ switches: ['--use-fake-ui-for-media-stream'] });

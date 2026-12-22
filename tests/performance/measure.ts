@@ -10,10 +10,13 @@ const EXTENSION = path.resolve('dist/chrome-mv3-e2e');
 const SITE = 'http://localhost:4599';
 const SECONDS = 8;
 const CASES = [
-  ['480p', '30'],
-  ['720p', '30'],
-  ['1080p', '30'],
-  ['1080p', '60'],
+  ['480p', '30', 'pattern'],
+  ['720p', '30', 'pattern'],
+  ['1080p', '30', 'pattern'],
+  ['1080p', '60', 'pattern'],
+  ['720p', '30', 'video'],
+  ['720p', '30', 'gestures'],
+  ['1080p', '60', 'gestures'],
 ] as const;
 
 const server = spawn('node', ['test-page/server.mjs']);
@@ -65,8 +68,32 @@ try {
   await studio.getByRole('button', { name: 'Iniciar câmera' }).click();
   await site.locator('#open').click();
 
+  const setGestures = (enabled: boolean) =>
+    studio.evaluate(
+      (on) =>
+        new Promise<void>((resolve) => {
+          const port = chrome.runtime.connect({ name: 'studio' });
+          port.onMessage.addListener(({ state }) => {
+            if (state.gestures.enabled === on) {
+              // Left open, it would undo the next change.
+              port.disconnect();
+              return resolve();
+            }
+            port.postMessage({
+              type: 'set-gestures',
+              gestures: { ...state.gestures, enabled: on },
+            });
+          });
+        }),
+      enabled,
+    );
+
   const rows = [];
-  for (const [resolution, frameRate] of CASES) {
+  for (const [resolution, frameRate, picture] of CASES) {
+    if (picture === 'video') {
+      await studio.locator('[data-file="video"]').setInputFiles('tests/fixtures/hands.webm');
+    }
+    await setGestures(picture === 'gestures');
     await studio.getByRole('radio', { name: resolution }).click();
     await studio.getByRole('radio', { name: frameRate, exact: true }).click();
     await site.waitForTimeout(3000);
@@ -90,6 +117,8 @@ try {
         }, 0);
       return `${Math.round((total / elapsed) * 100)}%`;
     };
+    // Only the test pattern carries the time that a delay is read from.
+    const timed = picture === 'pattern';
     const delays = samples.flatMap((sample) => sample.delays);
     const memory = run('ps', ['-o', 'rss=', '-p', after.map(({ id }) => id).join(',')])
       .trim()
@@ -99,10 +128,10 @@ try {
       /"Device Utilization %"=(\d+)/,
     );
     rows.push({
-      output: `${resolution} ${frameRate}`,
+      output: `${resolution} ${frameRate} ${picture}`,
       fps: Math.round((samples.reduce((s, { frames }) => s + frames, 0) / elapsed) * 10) / 10,
-      'delay p50 ms': percentile(delays, 0.5),
-      'delay p95 ms': percentile(delays, 0.95),
+      'delay p50 ms': timed ? percentile(delays, 0.5) : 'unknown',
+      'delay p95 ms': timed ? percentile(delays, 0.95) : 'unknown',
       'CPU, all processes': cpu(() => true),
       'CPU, GPU process': cpu((type) => type === 'GPU'),
       'memory MB': Math.round(memory / 1024),

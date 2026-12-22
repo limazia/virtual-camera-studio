@@ -1,0 +1,11 @@
+MediaPipe Tasks Vision and its models, by Google, under the Apache License 2.0.
+https://www.apache.org/licenses/LICENSE-2.0
+
+gesture_recognizer.task
+  https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task
+  SHA-256 97952348cf6a6a4915c2ea1496b4b37ebabc50cbbf80571435643c455f2b0482
+selfie_segmenter.tflite
+  https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite
+  SHA-256 191ac9529ae506ee0beefa6b2c945a172dab9d07d1e802a290a4e4038226658b
+vision_wasm_module_internal.js, vision_wasm_module_internal.wasm
+  npm package @mediapipe/tasks-vision

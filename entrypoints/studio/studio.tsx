@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Notices, StartButton, Stats } from '@/src/ui/controls';
 import { FramingSurface } from '@/src/ui/framing';
+import { Gestures } from '@/src/ui/gestures';
 import { useEngine, useHash } from '@/src/ui/hooks';
 import { Inspector } from '@/src/ui/inspector';
 import { LayerEditor } from '@/src/ui/layer-editor';
@@ -9,7 +10,6 @@ import { SOURCES, WEBCAM_REQUEST } from '@/src/ui/messages';
 import { SettingsDialog } from '@/src/ui/settings-dialog';
 import { SourceControls } from '@/src/ui/source-controls';
 import { Stage } from '@/src/ui/stage';
-import { ThemeButton } from '@/src/ui/theme-button';
 import { useSourceActions } from '@/src/ui/use-source-actions';
 import { useTheme } from '@/src/ui/use-theme';
 
@@ -23,7 +23,7 @@ export function Studio() {
   const view = useEngine();
   const { state } = view;
   const sources = useSourceActions(state);
-  const { theme, dark, choose } = useTheme();
+  const { theme, choose } = useTheme();
   const [layer, setLayer] = useState<string | null>(null);
   const webcamAsked = useHash() === WEBCAM_REQUEST && sources.webcams.length === 0;
 
@@ -31,7 +31,6 @@ export function Studio() {
     <div className="grid min-h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr]">
       <header className="flex items-center gap-1 border-b bg-card py-2 pr-2 pl-4">
         <h1 className="mr-auto text-lg font-semibold">Virtual Camera Studio</h1>
-        <ThemeButton dark={dark} onChoose={choose} />
         <SettingsDialog theme={theme} onTheme={choose} savedImage={state?.savedImage ?? null} />
       </header>
       <div className="flex flex-col max-sm:[reading-flow:flex-visual] sm:grid sm:grid-cols-[88px_minmax(0,1fr)] sm:content-start wide:grid-cols-[88px_minmax(0,1fr)_312px] wide:content-stretch">
@@ -104,6 +103,7 @@ export function Studio() {
           className="flex flex-col gap-3 bg-card px-4 pt-2 pb-4 max-wide:border-t max-sm:order-2 sm:max-wide:col-span-2 sm:max-wide:grid sm:max-wide:grid-cols-2 sm:max-wide:gap-8 wide:border-l"
         >
           {state && <Layers state={state} selected={layer} onSelect={setLayer} />}
+          {state && <Gestures state={state} />}
           {state && <Inspector state={state} />}
         </aside>
       </div>

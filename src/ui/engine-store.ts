@@ -7,6 +7,7 @@ import {
   type StudioCommand,
   type StudioEvent,
 } from '../messaging/studio-protocol';
+import type { GestureSettings } from '../shared/gestures';
 import type { Overlay } from '../shared/overlay';
 import type { SavedState } from '../shared/saved-state';
 import type { StudioSettings } from '../shared/settings';
@@ -57,8 +58,8 @@ class EngineStore {
 
   async connect(): Promise<void> {
     try {
-      const { settings, source, webcam, overlays } = await loadSavedState();
-      this.saved = { settings, source, webcam, overlays };
+      const { settings, source, webcam, overlays, gestures } = await loadSavedState();
+      this.saved = { settings, source, webcam, overlays, gestures };
       if ((await ensureEngine()) !== true) throw new Error('The engine did not start');
       const port = browser.runtime.connect({ name: STUDIO_PORT });
       this.port = port;
@@ -103,6 +104,14 @@ class EngineStore {
     this.send({ type: 'set-overlays', overlays });
   }
 
+  setGestures(change: Partial<GestureSettings>): void {
+    const { state } = this.view;
+    if (!state) return;
+    const gestures = { ...state.gestures, ...change };
+    this.publish({ state: { ...state, gestures } });
+    this.send({ type: 'set-gestures', gestures });
+  }
+
   setSource(source: Source): void {
     this.send({ type: 'set-source', source });
   }
@@ -124,13 +133,14 @@ class EngineStore {
    * The engine cannot reach storage, so its pages save what it reports. Saving the engine's
    * state, not this page's last click, keeps two open pages from undoing each other.
    */
-  private save({ settings, source, opening, overlays, savedImage }: EngineState): void {
+  private save({ settings, source, opening, overlays, gestures, savedImage }: EngineState): void {
     const waiting = opening !== null && source === null;
     const next = {
       settings,
       source: waiting ? (this.saved?.source ?? null) : resumable(source, savedImage),
       webcam: source?.kind === 'webcam' ? source.deviceId : this.lastWebcam,
       overlays,
+      gestures,
     };
     if (JSON.stringify(next) === JSON.stringify(this.saved)) return;
     this.saved = next;

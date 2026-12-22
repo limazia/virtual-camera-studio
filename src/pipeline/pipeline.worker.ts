@@ -1,4 +1,6 @@
-import { createTracker } from '../tracking/active';
+import type { Sighting } from '../gestures/protocol';
+import { GestureTracker } from '../gestures/tracker';
+import type { GestureStatus } from '../shared/gestures';
 import { TrackingStage } from '../tracking/stage';
 import { nextTick } from './clock';
 import { drawSource } from './compositor';
@@ -26,9 +28,12 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 const canvas = new OffscreenCanvas(1, 1);
 const ctx = canvas.getContext('2d', { alpha: false }) as OffscreenCanvasRenderingContext2D;
 
-const adapter = createTracker();
-const tracking =
-  adapter && new TrackingStage(adapter, (error) => console.error('Tracking failed', error));
+interface Gestures {
+  tracker: GestureTracker;
+  /** Null after a failure. */
+  stage: TrackingStage<Sighting> | null;
+}
+let gestures: Gestures | null = null;
 
 const overlayPictures = new OverlayPictures();
 
@@ -107,7 +112,8 @@ function render(nowMs: number): void {
       emitSource(nowMs);
     } else {
       drawSource(ctx, latest ?? (still as StillPicture), state.look, index);
-      if (tracking) tracking.run(ctx, capture(nowMs), () => emitComposed(nowMs));
+      const stage = gestures?.stage;
+      if (stage) stage.run(ctx, capture(nowMs), () => emitComposed(nowMs));
       else emitComposed(nowMs);
     }
   }
@@ -118,7 +124,7 @@ function render(nowMs: number): void {
   }
 }
 
-const totalDropped = () => skipped + preview.dropped + program.dropped + (tracking?.dropped ?? 0);
+const totalDropped = () => skipped + preview.dropped + program.dropped;
 
 function report(nowMs: number): void {
   const elapsed = nowMs - window.sinceMs;
@@ -147,6 +153,40 @@ function tick(): void {
   timer = setTimeout(tick, next.delayMs);
 }
 
+const reportGestures = (status: GestureStatus) =>
+  postMessage({ type: 'gesture-status', status } satisfies PipelineReport);
+
+/** Loads the models when a picture first needs them, and keeps them until gestures are off. */
+function trackGestures(needed: boolean): void {
+  const settings = state.gestures;
+  if (!settings) {
+    if (!gestures) return;
+    gestures.stage?.dispose();
+    gestures = null;
+    reportGestures('off');
+  } else if (gestures) gestures.tracker.settings = settings;
+  else if (needed) {
+    const tracker = new GestureTracker(
+      settings,
+      () => {
+        if (gestures === current) reportGestures('ready');
+      },
+      (gesture) => postMessage({ type: 'gesture', gesture } satisfies PipelineReport),
+    );
+    const stage = new TrackingStage(tracker, (error) => {
+      if (gestures !== current || !current.stage) return;
+      console.error('Gestures failed', error);
+      // The video goes on without them. Turning them off and on tries again.
+      current.stage = null;
+      stage.dispose();
+      reportGestures('failed');
+    });
+    const current: Gestures = { tracker, stage };
+    gestures = current;
+    reportGestures('loading');
+  }
+}
+
 function apply(next: PipelineState): void {
   const { width, height, frameRate } = next.output;
   const rateChanged = state?.output.frameRate !== frameRate;
@@ -157,6 +197,7 @@ function apply(next: PipelineState): void {
   preview.active = state.previewActive;
   program.active = state.programActive;
   const needed = state.previewActive || state.programActive;
+  trackGestures(state.previewActive || (state.programActive && state.running));
   // Moving a slider must not disturb a clock that is already right.
   if (needed && timer !== undefined && !rateChanged) return;
   clearTimeout(timer);
@@ -175,6 +216,10 @@ self.onmessage = ({ data }: MessageEvent<PipelineMessage>) => {
   }
   if (data.type === 'overlay-file') {
     void overlayPictures.load(data.id, data.file);
+    return;
+  }
+  if (data.type === 'try-gesture') {
+    gestures?.tracker.perform(data.gesture);
     return;
   }
   if (data.type === 'init') {

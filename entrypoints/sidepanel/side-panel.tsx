@@ -3,14 +3,15 @@ import { useId } from 'react';
 import { browser } from 'wxt/browser';
 import type { SourceKind } from '@/src/shared/source';
 import { Notices, StartButton, Stats } from '@/src/ui/controls';
+import { GestureSwitch } from '@/src/ui/gestures';
 import { useEngine } from '@/src/ui/hooks';
 import { LayerSwitches } from '@/src/ui/layers';
 import { SOURCES, WEBCAM_REQUEST } from '@/src/ui/messages';
 import { Button } from '@/src/ui/primitives/button';
-import { fieldClass } from '@/src/ui/primitives/field';
+import { Select } from '@/src/ui/primitives/select';
+import { SettingsDialog } from '@/src/ui/settings-dialog';
 import { SourceControls } from '@/src/ui/source-controls';
 import { Stage } from '@/src/ui/stage';
-import { ThemeButton } from '@/src/ui/theme-button';
 import { useSourceActions } from '@/src/ui/use-source-actions';
 import { useTheme } from '@/src/ui/use-theme';
 
@@ -36,15 +37,15 @@ export function SidePanel() {
   const { state } = view;
   // Chrome does not show the camera prompt in a side panel, so permission is given in the studio.
   const sources = useSourceActions(state, () => void openStudio(WEBCAM_REQUEST));
-  const { dark, choose } = useTheme();
+  const { theme, choose } = useTheme();
   const id = useId();
   const kind = state?.source?.kind;
 
   return (
     <div className="flex min-h-dvh flex-col bg-card">
-      <header className="flex items-center border-b px-4 py-2">
+      <header className="flex items-center border-b py-2 pr-2 pl-4">
         <h1 className="mr-auto text-lg font-semibold">Câmera virtual</h1>
-        <ThemeButton dark={dark} onChoose={choose} />
+        <SettingsDialog theme={theme} onTheme={choose} savedImage={state?.savedImage ?? null} />
       </header>
       <main className="flex flex-col gap-4 p-4">
         <Stage view={view} previewWidth={PREVIEW_WIDTH} onChoose={sources.choose} />
@@ -54,9 +55,8 @@ export function SidePanel() {
           <label htmlFor={id} className="mb-1 block text-sm text-muted-foreground">
             Fonte
           </label>
-          <select
+          <Select
             id={id}
-            className={fieldClass}
             disabled={!state}
             value={kind ?? ''}
             onChange={(event) => sources.choose(event.target.value as SourceKind)}
@@ -69,7 +69,7 @@ export function SidePanel() {
                 {source.name}
               </option>
             ))}
-          </select>
+          </Select>
           {sources.inputs}
         </div>
         {state && (
@@ -83,6 +83,7 @@ export function SidePanel() {
           </div>
         )}
         {state && <LayerSwitches overlays={state.overlays} />}
+        {state && <GestureSwitch state={state} />}
         <Button onClick={() => void openStudio()}>
           <ExternalLink aria-hidden />
           Abrir estúdio

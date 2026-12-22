@@ -6,6 +6,7 @@ const KEY = 'theme';
 const isTheme = (value: unknown): value is Theme =>
   value === 'system' || value === 'light' || value === 'dark';
 
+/** Applies the saved theme to the page and follows changes made in other pages. */
 export function useTheme() {
   const [theme, setTheme] = useState<Theme>('system');
   const [systemDark, setSystemDark] = useState(
@@ -38,5 +39,5 @@ export function useTheme() {
     setTheme(next);
     void browser.storage.local.set({ [KEY]: next });
   };
-  return { theme, dark, choose };
+  return { theme, choose };
 }

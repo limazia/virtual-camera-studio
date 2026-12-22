@@ -9,7 +9,7 @@ Página do site: page-camera (MAIN) <-> page-bridge (ISOLATED) <-> sinalização
 
 Service worker: cria e fecha o motor, confere o acesso aos sites
 
-Motor: fonte -> ajustes -> tracking (opcional) -> camadas -> saída
+Motor: fonte -> ajustes -> gestos (opcional) -> camadas -> saída
 ```
 
 ## Partes
@@ -21,6 +21,7 @@ Motor: fonte -> ajustes -> tracking (opcional) -> camadas -> saída
 | `src/sources`               | Abrir, trocar e desligar fontes                                        |
 | `src/pipeline`              | Worker que desenha cada quadro. Não conhece `chrome.*` nem a interface |
 | `src/tracking`              | Contrato e execução de trackers                                        |
+| `src/gestures`              | Reconhecimento de gestos e efeitos                                     |
 | `src/transport`             | Conexão WebRTC local, dos dois lados                                   |
 | `src/virtual-camera`        | Adaptação de `getUserMedia`, `enumerateDevices` e do track             |
 | `src/messaging`             | Mensagens entre as partes, validadas com Zod                           |
@@ -73,13 +74,28 @@ A página é tratada como não confiável. Ela só pode pedir um stream, negocia
 - No máximo quatro consumidores ao mesmo tempo.
 - Um script da própria página consegue perceber que a câmera é uma extensão. Isso é intencional: ela não se apresenta como dispositivo do sistema.
 
-## Adicionar tracking
+## Gestos
 
-Nenhum algoritmo vem incluído. O contrato está em `src/tracking/contract.ts`:
+`src/gestures` reconhece mãos e desenha efeitos. Vem desligado. Com ele ligado, só olha a webcam e vídeos: uma tela compartilhada pode mostrar as mãos de outra pessoa.
 
-1. Implemente `TrackingEngine`: `init` carrega o modelo, `process` recebe um quadro e devolve o resultado, `dispose` libera.
-2. Escreva um `TrackingAdapter` com a função `draw`, que desenha o resultado, e o modo de sincronismo.
-3. Devolva o adapter em `createTracker`, em `src/tracking/active.ts`.
+```
+quadro -> recogniser.worker (MediaPipe) -> filter -> reação -> effects, sobre o vídeo
+                                                           -> som, no motor
+```
+
+- **Reconhecimento:** `recogniser.worker` é um worker separado. Carregar e aquecer os modelos leva de décimos de segundo a alguns segundos, e o vídeo não espera por isso. A máscara da pessoa só é calculada enquanto a aura aparece.
+- **Filtro:** um gesto vale depois de 400 ms parado, dispara uma vez até a mão soltar e descansa 1 s.
+- **Efeitos:** o flash usa o canvas do pipeline. A aura usa WebGL em um canvas menor. Os dois entram antes das camadas.
+- **Custo:** num Mac, com a câmera em 720p a 30 FPS, os gestos mantiveram 29 FPS. Em 1080p a 60 FPS, a saída caiu para 51 FPS. O reconhecimento usa a placa de vídeo.
+- **Testar pela interface:** `try-gesture` faz o mesmo que o gesto faria.
+- **Sons:** tocam no documento do motor. Só o usuário ouve, porque a câmera não leva áudio.
+- **Falhas:** o vídeo continua sem gestos. Desligar e ligar tenta de novo.
+
+Os modelos, com origem e licença, estão em `public/gestures`. O WebAssembly vem do pacote npm durante o build. O MediaPipe tenta enviar dados de uso ao Google. A CSP do manifesto, com `connect-src 'self'`, impede isso, e um teste confere.
+
+### Outro tracker
+
+O contrato está em `src/tracking/contract.ts`. `TrackingEngine` carrega o modelo e processa quadros. `TrackingAdapter` desenha o resultado e escolhe o sincronismo. `GestureTracker` é o exemplo, criado em `pipeline.worker.ts`.
 
 | Modo      | Comportamento                                                               | Serve para                    |
 | --------- | --------------------------------------------------------------------------- | ----------------------------- |
