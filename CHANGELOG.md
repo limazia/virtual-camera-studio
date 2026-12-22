@@ -1,3 +1,14 @@
+## [1.1.1](https://github.com/limazia/virtual-camera-studio/compare/v1.1.0...v1.1.1) (2026-12-22)
+
+### 🐛 Correções de Bugs
+
+* **gestures:** keep counting a held gesture on slow computers ([dbc1e50](https://github.com/limazia/virtual-camera-studio/commit/dbc1e50f0bc550f4e918b898cc852ef75efc9ffe))
+* **layers:** keep new pictures safe from the startup cleanup ([cc0f23e](https://github.com/limazia/virtual-camera-studio/commit/cc0f23e0d3fe437e97adbc56041f9c2d87ed5e4e))
+
+### 🐎 Melhorias de Desempenho
+
+* **gestures:** recognize hands on the processor without a GPU ([d069b44](https://github.com/limazia/virtual-camera-studio/commit/d069b44ac1bb0a1b66c84d7b5bcdc793d1de79d1))
+
 ## [1.1.0](https://github.com/limazia/virtual-camera-studio/compare/v1.0.0...v1.1.0) (2026-12-22)
 
 ### ✨ Recursos
