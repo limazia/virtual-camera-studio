@@ -54,7 +54,7 @@ O Meet e outros sites espelham só o seu próprio preview, como em qualquer webc
 - A webcam só fica ligada enquanto a imagem aparece no preview ou num site.
 - A captura de tela termina quando você para a câmera. Para mostrar de novo, escolha a tela outra vez.
 - A extensão roda em todos os sites `https://` para a câmera aparecer sozinha. Ela só altera as funções de câmera da página e não lê o conteúdo.
-- Um site sem permissão de câmera no Chrome não vê esta câmera. Com permissão, só recebe vídeo se a selecionar.
+- Um site sem permissão de câmera no Chrome não vê esta câmera. Um site com permissão pode abri-la sem perguntar de novo, como faria com uma webcam, e recebe o que ela estiver mostrando. Com a câmera parada, recebe só o aviso "Câmera parada".
 - Para limitar os sites, abra os detalhes da extensão em `chrome://extensions` e mude **Acesso ao site**.
 - A última imagem usada como fonte, até 25 MB, fica salva só neste computador e volta sozinha. Para apagar, abra **Configurações** e clique em **Esquecer**.
 - As imagens e os GIFs das camadas ficam salvos só neste computador, até você apagar a camada.
