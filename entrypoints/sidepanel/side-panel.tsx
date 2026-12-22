@@ -3,6 +3,7 @@ import { useId } from 'react';
 import { browser } from 'wxt/browser';
 import type { SourceKind } from '@/src/shared/source';
 import { Notices, StartButton, Stats } from '@/src/ui/controls';
+import { GestureSwitch } from '@/src/ui/gestures';
 import { useEngine } from '@/src/ui/hooks';
 import { LayerSwitches } from '@/src/ui/layers';
 import { SOURCES, WEBCAM_REQUEST } from '@/src/ui/messages';
@@ -82,6 +83,7 @@ export function SidePanel() {
           </div>
         )}
         {state && <LayerSwitches overlays={state.overlays} />}
+        {state && <GestureSwitch state={state} />}
         <Button onClick={() => void openStudio()}>
           <ExternalLink aria-hidden />
           Abrir estúdio

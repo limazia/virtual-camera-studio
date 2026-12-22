@@ -1,6 +1,7 @@
 import type { OutputSettings } from '../shared/constants';
 import type { StudioErrorCode } from '../shared/errors';
 import {
+  GESTURES,
   type Gesture,
   type GestureSettings,
   type GestureStatus,
@@ -26,6 +27,7 @@ export const studioCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('set-settings'), settings: settingsSchema }),
   z.object({ type: z.literal('set-overlays'), overlays: overlaysSchema }),
   z.object({ type: z.literal('set-gestures'), gestures: gestureSettingsSchema }),
+  z.object({ type: z.literal('try-gesture'), gesture: z.enum(GESTURES) }),
   z.object({
     type: z.literal('playback'),
     action: z.enum(['play', 'pause', 'restart', 'loop-on', 'loop-off']),

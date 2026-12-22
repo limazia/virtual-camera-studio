@@ -36,6 +36,8 @@ export type PipelineMessage =
     }
   | { type: 'update'; state: PipelineState }
   | { type: 'picture'; picture: Picture }
+  /** Acts as if the gesture had been made. */
+  | { type: 'try-gesture'; gesture: Gesture }
   | { type: 'overlay-file'; id: string; file: Blob };
 
 export type PipelineReport =

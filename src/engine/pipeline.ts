@@ -5,6 +5,7 @@ import type {
   PipelineReport,
   PipelineState,
 } from '../pipeline/worker-protocol';
+import type { Gesture } from '../shared/gestures';
 
 export class Pipeline {
   readonly previewTrack: MediaStreamTrack;
@@ -41,6 +42,10 @@ export class Pipeline {
 
   loadOverlay(id: string, file: Blob): void {
     this.post({ type: 'overlay-file', id, file });
+  }
+
+  tryGesture(gesture: Gesture): void {
+    this.post({ type: 'try-gesture', gesture });
   }
 
   private post(message: PipelineMessage, transfer: Transferable[] = []): void {

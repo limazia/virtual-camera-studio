@@ -12,6 +12,7 @@ Extensão do Chrome que oferece uma câmera virtual em qualquer site que use câ
 - **Enquadramento:** arraste a imagem no preview para escolher o que aparece e use o zoom para aproximar. Vale para webcam, vídeo, imagem, tela e janela.
 - **Imagem:** encaixe, espelhar, girar, brilho, contraste e saturação.
 - **Camadas:** até 8 textos, imagens ou GIFs por cima de qualquer fonte, inclusive da webcam. Arraste no preview para posicionar e puxe o canto para mudar o tamanho.
+- **Gestos:** sinal de paz, joinha e mão aberta disparam flash, aura ou limpam os efeitos, com sons que só você ouve. Funcionam com webcam e vídeo. Você escolhe o que cada um faz.
 - **Vídeo:** reproduzir, pausar, reiniciar e repetir.
 - **Durante a chamada:** Side Panel com preview e controles, inclusive para mostrar e esconder camadas. O estúdio pode ficar fechado.
 
@@ -57,10 +58,12 @@ O Meet e outros sites espelham só o seu próprio preview, como em qualquer webc
 - Um site sem permissão de câmera no Chrome não vê esta câmera. Um site com permissão pode abri-la sem perguntar de novo, como faria com uma webcam, e recebe o que ela estiver mostrando. Com a câmera parada, recebe só o aviso "Câmera parada".
 - Para limitar os sites, abra os detalhes da extensão em `chrome://extensions` e mude **Acesso ao site**.
 - A última imagem usada como fonte, até 25 MB, fica salva só neste computador e volta sozinha. Para apagar, abra **Configurações** e clique em **Esquecer**.
+- Os gestos são reconhecidos neste computador, só com eles ligados. As imagens não são salvas nem enviadas.
 - As imagens e os GIFs das camadas ficam salvos só neste computador, até você apagar a camada.
 
 ## Limitações
 
+- Os gestos usam a placa de vídeo. Num computador lento, a câmera pode perder quadros com eles ligados. Use 30 quadros por segundo se isso acontecer.
 - Só existe dentro do Chrome. Não aparece nos apps instalados do Teams e do Zoom, no FaceTime nem em outros navegadores. Veja a avaliação de Native Messaging em [ARCHITECTURE.md](ARCHITECTURE.md).
 - Só vídeo. O microfone continua sendo o que você escolhe no site.
 - Vídeos, capturas e imagens com mais de 25 MB precisam ser escolhidos de novo depois que o Chrome reinicia, ou quando o estúdio fecha com a câmera parada.

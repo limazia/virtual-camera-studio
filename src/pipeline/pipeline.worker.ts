@@ -218,6 +218,10 @@ self.onmessage = ({ data }: MessageEvent<PipelineMessage>) => {
     void overlayPictures.load(data.id, data.file);
     return;
   }
+  if (data.type === 'try-gesture') {
+    gestures?.tracker.perform(data.gesture);
+    return;
+  }
   if (data.type === 'init') {
     preview = new FrameSink(data.preview.getWriter());
     program = new FrameSink(data.program.getWriter());

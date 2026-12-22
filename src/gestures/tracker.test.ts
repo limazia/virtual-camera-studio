@@ -68,12 +68,15 @@ it('an open hand clears the effects', async () => {
   expect(effects.clear).toHaveBeenCalledOnce();
 });
 
-it('ignores other shapes and gestures that are turned off', async () => {
+it('ignores other shapes and gestures that are turned off, which can still be tried', async () => {
   tracker.settings.reactions.peace.enabled = false;
   await show('Closed_Fist');
   await show('Victory');
   expect(onGesture).not.toHaveBeenCalled();
   expect(effects.start).not.toHaveBeenCalled();
+  tracker.perform('peace');
+  expect(onGesture).toHaveBeenCalledWith('peace');
+  expect(effects.start).toHaveBeenCalledWith('flash');
 });
 
 it('answers whoever is waiting when it is turned off or fails', async () => {

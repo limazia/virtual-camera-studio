@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Notices, StartButton, Stats } from '@/src/ui/controls';
 import { FramingSurface } from '@/src/ui/framing';
+import { Gestures } from '@/src/ui/gestures';
 import { useEngine, useHash } from '@/src/ui/hooks';
 import { Inspector } from '@/src/ui/inspector';
 import { LayerEditor } from '@/src/ui/layer-editor';
@@ -102,6 +103,7 @@ export function Studio() {
           className="flex flex-col gap-3 bg-card px-4 pt-2 pb-4 max-wide:border-t max-sm:order-2 sm:max-wide:col-span-2 sm:max-wide:grid sm:max-wide:grid-cols-2 sm:max-wide:gap-8 wide:border-l"
         >
           {state && <Layers state={state} selected={layer} onSelect={setLayer} />}
+          {state && <Gestures state={state} />}
           {state && <Inspector state={state} />}
         </aside>
       </div>

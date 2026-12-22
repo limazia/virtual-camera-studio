@@ -264,6 +264,9 @@ export class Engine {
         this.state = { ...this.state, gestures: command.gestures };
         this.refresh();
         break;
+      case 'try-gesture':
+        this.pipeline.tryGesture(command.gesture);
+        break;
       case 'playback':
         this.handle?.player?.control(command.action);
     }

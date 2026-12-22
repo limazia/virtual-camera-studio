@@ -57,8 +57,15 @@ export class GestureTracker implements TrackingAdapter<Sighting>, TrackingEngine
     const request: RecogniserRequest = { frame: copy, mask: effects.needsPerson };
     worker.postMessage(request, [copy]);
     const sighting = await answer;
-    if (sighting) this.react(sighting, effects, timestampUs / 1000);
+    if (sighting) this.react(sighting, timestampUs / 1000);
     return sighting;
+  }
+
+  /** What a gesture does, whether it was made or is being tried from the interface. */
+  perform(gesture: Gesture): void {
+    if (!this.effects) return;
+    start(this.effects, this.settings.reactions[gesture].effect);
+    this.onGesture(gesture);
   }
 
   draw(ctx: OffscreenCanvasRenderingContext2D, frame: VideoFrame, { mask }: Sighting): void {
@@ -74,16 +81,13 @@ export class GestureTracker implements TrackingAdapter<Sighting>, TrackingEngine
     this.seeing?.resolve(null);
   }
 
-  private react({ hands }: Sighting, effects: Effects, nowMs: number): void {
+  private react({ hands }: Sighting, nowMs: number): void {
     const signals = hands.flatMap(({ shape, score }): Signal[] => {
       const gesture = SHAPES[shape];
       return gesture ? [{ gesture, confidence: score }] : [];
     });
     for (const gesture of this.filter.update(signals, nowMs)) {
-      const { enabled, effect } = this.settings.reactions[gesture];
-      if (!enabled) continue;
-      start(effects, effect);
-      this.onGesture(gesture);
+      if (this.settings.reactions[gesture].enabled) this.perform(gesture);
     }
   }
 

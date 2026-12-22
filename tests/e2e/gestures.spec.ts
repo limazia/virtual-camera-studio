@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import type { EngineState, StudioCommand } from '../../src/messaging/studio-protocol';
 import { DEFAULT_GESTURES, GESTURES, type Gesture } from '../../src/shared/gestures';
-import { expect, openVirtualCamera, PAGE_URL, startCamera, test } from './fixtures';
+import { expect, openPanel, openVirtualCamera, PAGE_URL, startCamera, test } from './fixtures';
 
 /** Talks to the engine like the interface does. */
 async function link(page: Page) {
@@ -91,6 +91,48 @@ test('a thumbs up lights an aura and a peace sign flashes, on the site too', asy
 
   await engine.send({ type: 'set-gestures', gestures: DEFAULT_GESTURES });
   await expect.poll(async () => (await engine.state()).gestureStatus).toBe('off');
+});
+
+test('sets gestures up in the studio, tries one, and the side panel turns them off', async ({
+  openStudio,
+}) => {
+  const studio = await openStudio();
+  const area = studio.locator('section', {
+    has: studio.getByRole('heading', { name: 'Gestos', exact: true }),
+  });
+  const main = area.getByRole('switch', { name: 'Gestos' });
+  await expect(main).not.toBeChecked();
+  await main.click();
+  await expect(area.getByText('Escolha uma dessas fontes')).toBeVisible();
+  const tryPeace = area.getByRole('button', { name: 'Testar Sinal de paz' });
+  await expect(tryPeace).toBeDisabled();
+
+  await studio.locator('[data-file="video"]').setInputFiles('tests/fixtures/hands.webm');
+  await expect(tryPeace).toBeEnabled({ timeout: 20_000 });
+  const row = area.getByRole('button', { name: /^Sinal de paz/ });
+  await area.getByRole('switch', { name: 'Joinha' }).click();
+  await area.getByRole('switch', { name: 'Sinal de paz' }).click();
+  await expect(row).toContainText('Desligado');
+  await tryPeace.click();
+  await expect(area.locator('[data-seen="true"]')).toContainText('Sinal de paz');
+  await expect(area.locator('[data-seen="true"]')).toHaveCount(0);
+
+  await area.getByRole('switch', { name: 'Sinal de paz' }).click();
+  await row.click();
+  await area.getByRole('combobox', { name: 'Efeito' }).selectOption({ label: 'Aura' });
+  await area.getByRole('combobox', { name: 'Som' }).selectOption({ label: 'Nenhum' });
+  await expect(row).toHaveText('Sinal de pazAura');
+
+  const panel = await openPanel(studio);
+  const remote = panel.getByRole('switch', { name: 'Gestos' });
+  await expect(remote).toBeChecked();
+  await remote.click();
+  await expect(main).not.toBeChecked();
+  // Saving waits a moment for the last change.
+  await studio.waitForTimeout(500);
+  await studio.reload();
+  await main.click();
+  await expect(row).toHaveText('Sinal de pazAura');
 });
 
 test('the extension cannot reach the network', async ({ openStudio }) => {
