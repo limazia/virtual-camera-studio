@@ -50,7 +50,7 @@ Motor: fonte -> ajustes -> gestos (opcional) -> camadas -> saída
 
 **Só a última imagem é guardada.** O motor grava o arquivo no IndexedDB e a interface salva apenas o nome. Vídeos ficam de fora pelo tamanho.
 
-**Camadas desenhadas no worker, por último.** Preview e site recebem a mesma imagem, os ajustes da fonte não afetam as camadas, e o tracker só vê a fonte. A posição é uma fração da saída, por isso resiste à troca de resolução e proporção. A lista é salva com as configurações. Os arquivos ficam no IndexedDB da extensão: a interface grava o arquivo antes de avisar o motor, e só o motor lê e apaga.
+**Camadas desenhadas no worker, por último.** Preview e site recebem a mesma imagem, os ajustes da fonte não afetam as camadas, e o tracker só vê a fonte. A posição é uma fração da saída, por isso resiste à troca de resolução e proporção. A lista é salva com as configurações. Os arquivos ficam no IndexedDB da extensão: a interface grava o arquivo antes de avisar o motor, e só o motor lê e apaga. Arquivos sem camada são apagados quando o motor fica ocioso, porque com o estúdio aberto um deles pode ser uma camada que ainda não foi avisada.
 
 **Todos os sites, sem lista.** O manifesto declara os scripts para todo endereço `https://`, inclusive em frames, porque algumas chamadas rodam dentro de um. A primeira versão pedia acesso site por site; a troca foi decisão do usuário, para a câmera aparecer sozinha. O custo é um aviso de acesso amplo na instalação e uma análise mais rigorosa na Chrome Web Store. Em troca, o controle passa a ser a permissão de câmera: sem ela, o site não vê a câmera nem recebe o id. Os scripts são pequenos (cerca de 9 kB) e não carregam o Zod, que fica no motor. `src/shared/sites.ts` só guarda nomes para a interface.
 
@@ -86,7 +86,8 @@ quadro -> recogniser.worker (MediaPipe) -> filter -> reação -> effects, sobre 
 - **Reconhecimento:** `recogniser.worker` é um worker separado. Carregar e aquecer os modelos leva de décimos de segundo a alguns segundos, e o vídeo não espera por isso. A máscara da pessoa só é calculada enquanto a aura aparece.
 - **Filtro:** um gesto vale depois de 400 ms parado, dispara uma vez até a mão soltar e descansa 1 s.
 - **Efeitos:** o flash usa o canvas do pipeline. A aura usa WebGL em um canvas menor. Os dois entram antes das camadas.
-- **Custo:** num Mac, com a câmera em 720p a 30 FPS, os gestos mantiveram 29 FPS. Em 1080p a 60 FPS, a saída caiu para 51 FPS. O reconhecimento usa a placa de vídeo.
+- **Custo:** num Mac, com a câmera em 720p a 30 FPS, os gestos mantiveram 29 FPS. Em 1080p a 60 FPS, a saída caiu para 51 FPS.
+- **Sem placa de vídeo:** o reconhecimento passa para o processador (`graphics.ts`). A placa simulada pelo Chrome levou 157 ms por quadro no mesmo Mac, contra 31 ms do processador, e perdia gestos. Com placa de verdade, ela segue na frente: 12 ms contra 19 ms. Sem WebGL nenhum, os gestos falham, porque o MediaPipe e a aura dependem dele.
 - **Testar pela interface:** `try-gesture` faz o mesmo que o gesto faria.
 - **Sons:** tocam no documento do motor. Só o usuário ouve, porque a câmera não leva áudio.
 - **Falhas:** o vídeo continua sem gestos. Desligar e ligar tenta de novo.

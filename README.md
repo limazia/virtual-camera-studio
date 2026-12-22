@@ -67,7 +67,7 @@ O Meet e outros sites espelham só o seu próprio preview, como em qualquer webc
 
 ## Limitações
 
-- Os gestos usam a placa de vídeo. Num computador lento, a câmera pode perder quadros com eles ligados. Use 30 quadros por segundo se isso acontecer.
+- Os gestos usam a placa de vídeo ou, sem ela, o processador. Precisam do WebGL ligado no Chrome. Num computador lento, a câmera pode perder quadros com eles ligados. Use 30 quadros por segundo se isso acontecer.
 - Só existe dentro do Chrome. Não aparece nos apps instalados do Teams e do Zoom, no FaceTime nem em outros navegadores. Veja a avaliação de Native Messaging em [ARCHITECTURE.md](ARCHITECTURE.md).
 - Só vídeo. O microfone continua sendo o que você escolhe no site.
 - Vídeos, capturas e imagens com mais de 25 MB precisam ser escolhidos de novo depois que o Chrome reinicia, ou quando o estúdio fecha com a câmera parada.

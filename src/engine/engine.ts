@@ -91,7 +91,6 @@ export class Engine {
     this.resuming = source?.kind === 'image';
     if (source && source.kind !== 'image') this.sources.select(source);
     void this.restoreImage(source?.kind === 'image' ? source.name : null);
-    void keepOverlayFiles(overlays.map(({ id }) => id)).catch(() => {});
     for (const overlay of overlays) void this.loadOverlay(overlay);
     this.scheduleIdleClose();
   }
@@ -404,7 +403,10 @@ export class Engine {
     clearTimeout(this.idleTimer);
     const idle = () => !this.state.running && this.consumers.size === 0 && this.studios.size === 0;
     if (!idle()) return;
-    this.idleTimer = setTimeout(() => {
+    this.idleTimer = setTimeout(async () => {
+      if (!idle()) return;
+      // An open studio stores a file before its overlay is known here, and would lose it.
+      await keepOverlayFiles(this.state.overlays.map(({ id }) => id)).catch(() => {});
       if (idle()) void closeEngine();
     }, IDLE_CLOSE_MS);
   }
