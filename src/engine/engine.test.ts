@@ -22,12 +22,15 @@ const files = vi.hoisted(() => ({
   load: vi.fn(),
   read: vi.fn(async (id: string) => (id === 'gone' ? undefined : new Blob([id]))),
   remove: vi.fn(async () => {}),
+  keep: vi.fn(async (_ids: readonly string[]) => {}),
 }));
 vi.mock('../storage/overlay-files', () => ({
   readOverlayFile: files.read,
   deleteOverlayFile: files.remove,
-  keepOverlayFiles: async () => {},
+  keepOverlayFiles: files.keep,
 }));
+const closeEngine = vi.hoisted(() => vi.fn());
+vi.mock('../messaging/background-client', () => ({ closeEngine }));
 const image = vi.hoisted(() => ({
   stored: undefined as File | undefined,
   put: vi.fn(async () => {}),
@@ -61,12 +64,15 @@ const ORIGIN = 'chrome-extension://test';
 let state: EngineState;
 let send: (command: StudioCommand) => void;
 let engine: Engine;
+let closeStudio: () => void;
 
 beforeEach(async () => {
   handle.close.mockClear();
   handle.adapt.mockClear();
   files.load.mockClear();
   files.remove.mockClear();
+  files.keep.mockClear();
+  closeEngine.mockClear();
   image.remove.mockClear();
   engine = new Engine(
     ORIGIN,
@@ -83,7 +89,11 @@ beforeEach(async () => {
   engine.connect({
     name: STUDIO_PORT,
     sender: { origin: ORIGIN },
-    onDisconnect: { addListener: () => {} },
+    onDisconnect: {
+      addListener: (listener: () => void) => {
+        closeStudio = listener;
+      },
+    },
     onMessage: {
       addListener: (listener: typeof send) => {
         send = listener;
@@ -143,6 +153,21 @@ describe('Engine', () => {
     send({ type: 'set-overlays', overlays: [] });
     expect(files.remove).toHaveBeenCalledWith('a');
     expect(files.load).toHaveBeenCalledOnce();
+  });
+
+  it('deletes forgotten overlay files only when no studio can be adding one', async () => {
+    send({ type: 'set-overlays', overlays: [picture('a')] });
+    send({ type: 'stop' });
+    expect(files.keep).not.toHaveBeenCalled();
+    vi.useFakeTimers();
+    try {
+      closeStudio();
+      await vi.advanceTimersByTimeAsync(5000);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(files.keep).toHaveBeenCalledExactlyOnceWith(['a']);
+    expect(closeEngine).toHaveBeenCalledOnce();
   });
 
   it('reports an overlay whose file is gone until it is removed', async () => {
