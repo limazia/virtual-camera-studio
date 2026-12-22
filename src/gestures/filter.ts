@@ -13,8 +13,11 @@ const LEAVING_MARGIN = 0.1;
 const HOLD_MS = 400;
 /** Bad frames that do not count as letting go. */
 const FORGIVEN_MS = 150;
-/** Without any answer for this long, nobody knows whether the gesture was held. */
-const UNSEEN_MS = 500;
+/**
+ * Without any answer for this long, nobody knows whether the gesture was held.
+ * Slow computers often take more than half a second between answers.
+ */
+const UNSEEN_MS = 1000;
 const COOLDOWN_MS = 1000;
 
 interface Held {

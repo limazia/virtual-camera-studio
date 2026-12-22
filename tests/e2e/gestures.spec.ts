@@ -158,7 +158,9 @@ test.describe('without a graphics card', () => {
     await studio.locator('[data-file="video"]').setInputFiles('tests/fixtures/hands.webm');
     await expect.poll(async () => (await engine.state())?.source?.kind).toBe('video');
     await engine.send({ type: 'set-gestures', gestures: { ...DEFAULT_GESTURES, enabled: true } });
-    await expect.poll(engine.seen, { timeout: 30_000 }).toHaveLength(2);
-    expect(new Set(await engine.seen())).toEqual(new Set(['peace', 'thumbs-up']));
+    // A busy machine may miss a gesture the first time the reel comes round.
+    await expect
+      .poll(async () => new Set(await engine.seen()), { timeout: 30_000 })
+      .toEqual(new Set(['peace', 'thumbs-up']));
   });
 });

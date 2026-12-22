@@ -40,6 +40,14 @@ it('does not join two sightings with a gap in between', () => {
   expect(fired(frames(3, 0.9), filter, 5000)).toEqual([]);
 });
 
+it('recognises a held gesture when a slow computer looks less than twice a second', () => {
+  const filter = new GestureFilter();
+  const signals: Signal[] = [{ gesture: 'peace', confidence: 0.9 }];
+  // A peace sign held for two seconds.
+  const seen = [0, 700, 1400].flatMap((nowMs) => filter.update(signals, nowMs));
+  expect(seen).toEqual(['peace']);
+});
+
 it('counts both hands as one gesture', () => {
   const filter = new GestureFilter();
   const both: Signal[] = [
