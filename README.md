@@ -5,6 +5,10 @@
 
 Extensão do Chrome que oferece uma câmera virtual em qualquer site que use câmera, como Google Meet, Microsoft Teams e Zoom, no espírito da OBS Virtual Camera. Você escolhe o que a câmera mostra, confere no preview e seleciona a câmera no site. O vídeo é processado no seu computador e nada é enviado a servidores da extensão, que não existem.
 
+[![Demonstração: a foto é enquadrada, ganha um texto e um GIF por cima e aparece em uma chamada](.github/assets/demo.gif)](.github/assets/demo.mp4)
+
+_Clique na demonstração para abrir o vídeo em 1080p. A chamada e as pessoas são ilustrações._
+
 ## O que faz
 
 - **Fontes:** webcam, vídeo local, imagem, tela, janela, quadro de texto e padrão de teste.
