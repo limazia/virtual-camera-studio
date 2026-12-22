@@ -31,6 +31,13 @@ jobs:
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        tests:
+          - --grep @slow
+          - --grep-invert @slow --shard=1/2
+          - --grep-invert @slow --shard=2/2
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -39,11 +46,11 @@ jobs:
           cache: yarn
       - run: yarn install --frozen-lockfile
       - run: yarn playwright install --with-deps chromium
-      - run: yarn test:e2e
+      - run: yarn test:e2e ${{ matrix.tests }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-results
+          name: playwright-results-${{ strategy.job-index }}
           path: test-results
 
   release:

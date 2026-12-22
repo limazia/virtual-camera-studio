@@ -9,12 +9,14 @@ import {
   test,
 } from './fixtures';
 
-test('thirty cycles leave no connection, webcam or growing memory behind', async ({
+// Tagged so that CI can give it a machine of its own.
+test('thirty cycles leave no connection, webcam or growing memory behind @slow', async ({
   context,
   openSite,
   openStudio,
 }) => {
-  test.setTimeout(90_000);
+  // CI machines draw video without a graphics card.
+  test.setTimeout(process.env.CI ? 300_000 : 90_000);
   await context.grantPermissions(['camera', 'microphone']);
   const studio = await openStudio();
   const site = await openSite();
