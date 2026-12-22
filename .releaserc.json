@@ -1,0 +1,57 @@
+{
+  "branches": ["main"],
+  "tagFormat": "v${version}",
+  "plugins": [
+    [
+      "@semantic-release/commit-analyzer",
+      {
+        "preset": "conventionalcommits",
+        "releaseRules": [
+          { "type": "docs", "release": "patch" },
+          { "type": "refactor", "release": "patch" }
+        ]
+      }
+    ],
+    [
+      "@semantic-release/release-notes-generator",
+      {
+        "preset": "conventionalcommits",
+        "presetConfig": {
+          "types": [
+            { "type": "feat", "section": "✨ Recursos" },
+            { "type": "fix", "section": "🐛 Correções de Bugs" },
+            { "type": "perf", "section": "🐎 Melhorias de Desempenho" },
+            { "type": "revert", "section": "⏪ Reversões" },
+            { "type": "docs", "section": "📚 Documentação" },
+            { "type": "refactor", "section": "🔨 Refatoração de Código" },
+            { "type": "build", "section": "👷 Sistema de Compilação" },
+            { "type": "ci", "section": "👷 Integração Contínua" },
+            { "type": "test", "hidden": true },
+            { "type": "chore", "hidden": true }
+          ]
+        }
+      }
+    ],
+    "@semantic-release/changelog",
+    ["@semantic-release/npm", { "npmPublish": false }],
+    ["@semantic-release/exec", { "prepareCmd": "npm run zip" }],
+    [
+      "@semantic-release/git",
+      {
+        "assets": ["package.json", "package-lock.json", "CHANGELOG.md"],
+        "message": "chore(release): ${nextRelease.version} [skip ci]\n\n${nextRelease.notes}"
+      }
+    ],
+    [
+      "@semantic-release/github",
+      {
+        "assets": [
+          {
+            "path": "dist/virtual-camera-studio-v*.zip",
+            "label": "Extensão para o Chrome (.zip)"
+          }
+        ]
+      }
+    ]
+  ]
+}

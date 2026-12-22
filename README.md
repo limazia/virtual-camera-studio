@@ -1,5 +1,8 @@
 # Virtual Camera Studio
 
+[![CI](https://github.com/limazia/virtual-camera-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/limazia/virtual-camera-studio/actions/workflows/ci.yml)
+[![Versão](https://img.shields.io/github/v/release/limazia/virtual-camera-studio?label=vers%C3%A3o)](https://github.com/limazia/virtual-camera-studio/releases/latest)
+
 Extensão do Chrome que oferece uma câmera virtual em qualquer site que use câmera, como Google Meet, Microsoft Teams e Zoom, no espírito da OBS Virtual Camera. Você escolhe o que a câmera mostra, confere no preview e seleciona a câmera no site. O vídeo é processado no seu computador e nada é enviado a servidores da extensão, que não existem.
 
 ## O que faz
@@ -13,6 +16,15 @@ Extensão do Chrome que oferece uma câmera virtual em qualquer site que use câ
 
 ## Instalar
 
+1. Baixe o `.zip` da [versão mais recente](https://github.com/limazia/virtual-camera-studio/releases/latest) e descompacte numa pasta que você não vá apagar.
+2. Abra `chrome://extensions` e ligue o **Modo do desenvolvedor**.
+3. Clique em **Carregar sem compactação** e escolha a pasta descompactada.
+4. Fixe o ícone da extensão na barra do Chrome.
+
+Para atualizar, substitua o conteúdo da pasta pelo da versão nova, clique em recarregar na extensão e recarregue as abas dos sites.
+
+### A partir do código
+
 Precisa de Node.js 22 ou mais novo.
 
 ```bash
@@ -23,11 +35,7 @@ npm install
 npm run build
 ```
 
-1. Abra `chrome://extensions` e ligue o **Modo do desenvolvedor**.
-2. Clique em **Carregar sem compactação** e escolha a pasta `dist/chrome-mv3-production`.
-3. Fixe o ícone da extensão na barra do Chrome.
-
-Depois de um novo build, clique em recarregar na extensão e recarregue as abas dos sites.
+Depois, carregue a pasta `dist/chrome-mv3-production` como nos passos acima. A cada novo build, clique em recarregar na extensão e recarregue as abas dos sites.
 
 ## Usar em uma chamada
 

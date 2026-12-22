@@ -16,6 +16,7 @@ npx playwright install chromium
 | ----------------------------------------------------- | -------------------------------------------------- |
 | `npm run dev`                                         | Abre o Chrome com a extensão e recarga automática  |
 | `npm run build`                                       | Build de produção em `dist/chrome-mv3-production`  |
+| `npm run zip`                                         | Build de produção e `.zip` em `dist/`              |
 | `npm test`                                            | Testes unitários                                   |
 | `npm run test:e2e`                                    | Testes no Chromium com a extensão carregada        |
 | `npm run test:performance`                            | Mede FPS, atraso, CPU, memória e GPU. Abre janelas |
@@ -34,6 +35,19 @@ A página de testes lista as câmeras, abre a virtual e mostra FPS, resolução 
 - Antes de propor: `npm run lint`, `npm run typecheck`, `npm test` e `npm run test:e2e` sem erro.
 - Não peça permissão nova sem registrar o motivo em [ARCHITECTURE.md](ARCHITECTURE.md).
 - Nenhuma requisição externa, telemetria ou código remoto.
+
+## Versões
+
+Cada push na `main` roda o CI. Se tudo passar, o [semantic-release](https://semantic-release.gitbook.io) lê os commits desde a última tag e decide a versão:
+
+| Commit                            | Versão          |
+| --------------------------------- | --------------- |
+| `feat`                            | Minor           |
+| `fix`, `perf`, `docs`, `refactor` | Patch           |
+| `!` no tipo ou `BREAKING CHANGE:` | Major           |
+| `test`, `chore`, `build`, `ci`    | Não gera versão |
+
+Ele atualiza o `package.json` e o `CHANGELOG.md`, cria a tag `vX.Y.Z` e publica o release com o `.zip` da extensão. Não mude a versão à mão.
 
 ## O que os testes não cobrem
 

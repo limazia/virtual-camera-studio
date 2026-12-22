@@ -10,10 +10,11 @@ export default defineConfig({
   vite: () => ({ plugins: [tailwindcss()] }),
   outDir: 'dist',
   outDirTemplate: '{{browser}}-mv{{manifestVersion}}-{{mode}}',
+  zip: { artifactTemplate: 'virtual-camera-studio-v{{version}}.zip' },
+  // The version comes from package.json, which semantic-release updates.
   manifest: {
     name: 'Virtual Camera Studio',
     description: 'Câmera virtual para videochamadas no navegador, processada no seu computador.',
-    version: '0.2.0',
     permissions: ['storage', 'offscreen', 'sidePanel'],
     host_permissions: SITES,
     content_scripts: [
