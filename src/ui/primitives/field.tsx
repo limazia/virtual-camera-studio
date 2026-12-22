@@ -1,6 +1,8 @@
+/** Fields show focus on their own border: browsers match :focus-visible on them even after a click. */
+const fieldFocus = 'outline-none focus-visible:border-foreground';
+
 /** Shared look of text fields and selects. */
-export const fieldClass =
-  'focus-ring min-h-11 w-full min-w-0 rounded-md border border-input bg-card px-3 text-foreground';
+export const fieldClass = `${fieldFocus} min-h-11 w-full min-w-0 rounded-md border border-input bg-card px-3 text-foreground`;
 
 export function ColorField({
   label,
@@ -18,7 +20,7 @@ export function ColorField({
       title={label}
       value={value}
       onChange={(event) => onChange(event.target.value)}
-      className="focus-ring size-11 shrink-0 cursor-pointer rounded-md border border-input bg-card p-1"
+      className={`${fieldFocus} size-11 shrink-0 cursor-pointer rounded-md border border-input bg-card p-1`}
     />
   );
 }
