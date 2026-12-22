@@ -1,4 +1,5 @@
 import { FilesetResolver, GestureRecognizer, ImageSegmenter } from '@mediapipe/tasks-vision';
+import { hasGraphicsCard } from './graphics';
 import type { Mask, RecogniserAnswer, RecogniserRequest } from './protocol';
 
 /** Everything comes from the extension's own package. */
@@ -16,8 +17,9 @@ async function load() {
     ...files,
     wasmLoaderPath: `${files.wasmLoaderPath}?${name}`,
   });
+  const delegate = hasGraphicsCard() ? ('GPU' as const) : ('CPU' as const);
   const options = (model: string) => ({
-    baseOptions: { modelAssetPath: `${FOLDER}/${model}`, delegate: 'GPU' as const },
+    baseOptions: { modelAssetPath: `${FOLDER}/${model}`, delegate },
     canvas: new OffscreenCanvas(1, 1),
     runningMode: 'VIDEO' as const,
   });

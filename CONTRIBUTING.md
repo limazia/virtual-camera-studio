@@ -25,8 +25,6 @@ yarn playwright install chromium
 
 Para testar em outra versão do Chromium, passe o executável em `CHROMIUM_PATH`.
 
-O reconhecimento de gestos usa a placa de vídeo, que as máquinas do GitHub não têm. Os testes dele são pulados lá, então rode `yarn test:e2e` no seu computador antes de enviar mudanças nos gestos.
-
 A página de testes lista as câmeras, abre a virtual e mostra FPS, resolução e atraso. O atraso é lido de um código de tempo desenhado pela fonte **Padrão de teste**, sem espelhar nem girar.
 
 ## Regras

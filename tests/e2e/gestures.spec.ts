@@ -27,16 +27,11 @@ async function link(page: Page) {
   };
 }
 
-/** Recognition runs on the graphics card, and the CI machines have none. */
-const skipWithoutGpu = () =>
-  test.skip(!!process.env.CI, 'Without a graphics card, recognition is too slow to test');
-
 // The reel takes nine seconds and is watched more than once.
 test('a thumbs up lights an aura and a peace sign flashes, on the site too', async ({
   openStudio,
   openSite,
 }) => {
-  skipWithoutGpu();
   test.setTimeout(90_000);
   const studio = await openStudio();
   const engine = await link(studio);
@@ -101,7 +96,6 @@ test('a thumbs up lights an aura and a peace sign flashes, on the site too', asy
 test('sets gestures up in the studio, tries one, and the side panel turns them off', async ({
   openStudio,
 }) => {
-  skipWithoutGpu();
   const studio = await openStudio();
   const area = studio.locator('section', {
     has: studio.getByRole('heading', { name: 'Gestos', exact: true }),
@@ -152,4 +146,19 @@ test('the extension cannot reach the network', async ({ openStudio }) => {
     PAGE_URL,
   );
   expect(reached).toBe(false);
+});
+
+test.describe('without a graphics card', () => {
+  test.use({ switches: ['--disable-gpu'] });
+
+  test('recognises gestures on the processor', async ({ openStudio }) => {
+    test.setTimeout(60_000);
+    const studio = await openStudio();
+    const engine = await link(studio);
+    await studio.locator('[data-file="video"]').setInputFiles('tests/fixtures/hands.webm');
+    await expect.poll(async () => (await engine.state())?.source?.kind).toBe('video');
+    await engine.send({ type: 'set-gestures', gestures: { ...DEFAULT_GESTURES, enabled: true } });
+    await expect.poll(engine.seen, { timeout: 30_000 }).toHaveLength(2);
+    expect(new Set(await engine.seen())).toEqual(new Set(['peace', 'thumbs-up']));
+  });
 });

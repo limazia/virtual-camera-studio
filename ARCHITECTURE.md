@@ -86,7 +86,8 @@ quadro -> recogniser.worker (MediaPipe) -> filter -> reação -> effects, sobre 
 - **Reconhecimento:** `recogniser.worker` é um worker separado. Carregar e aquecer os modelos leva de décimos de segundo a alguns segundos, e o vídeo não espera por isso. A máscara da pessoa só é calculada enquanto a aura aparece.
 - **Filtro:** um gesto vale depois de 400 ms parado, dispara uma vez até a mão soltar e descansa 1 s.
 - **Efeitos:** o flash usa o canvas do pipeline. A aura usa WebGL em um canvas menor. Os dois entram antes das camadas.
-- **Custo:** num Mac, com a câmera em 720p a 30 FPS, os gestos mantiveram 29 FPS. Em 1080p a 60 FPS, a saída caiu para 51 FPS. O reconhecimento usa a placa de vídeo.
+- **Custo:** num Mac, com a câmera em 720p a 30 FPS, os gestos mantiveram 29 FPS. Em 1080p a 60 FPS, a saída caiu para 51 FPS.
+- **Sem placa de vídeo:** o reconhecimento passa para o processador (`graphics.ts`). A placa simulada pelo Chrome levou 157 ms por quadro no mesmo Mac, contra 31 ms do processador, e perdia gestos. Com placa de verdade, ela segue na frente: 12 ms contra 19 ms. Sem WebGL nenhum, os gestos falham, porque o MediaPipe e a aura dependem dele.
 - **Testar pela interface:** `try-gesture` faz o mesmo que o gesto faria.
 - **Sons:** tocam no documento do motor. Só o usuário ouve, porque a câmera não leva áudio.
 - **Falhas:** o vídeo continua sem gestos. Desligar e ligar tenta de novo.
