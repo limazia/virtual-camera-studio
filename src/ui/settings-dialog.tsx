@@ -4,7 +4,7 @@ import { DEFAULT_SETTINGS } from '../shared/settings';
 import { engine } from './engine-store';
 import { Button } from './primitives/button';
 import { Dialog, DialogContent, DialogTrigger } from './primitives/dialog';
-import { fieldClass } from './primitives/field';
+import { Select } from './primitives/select';
 import type { Theme } from './use-theme';
 
 export function SettingsDialog({
@@ -30,16 +30,11 @@ export function SettingsDialog({
           <label htmlFor={id} className="mb-1 block text-sm text-muted-foreground">
             Tema
           </label>
-          <select
-            id={id}
-            className={fieldClass}
-            value={theme}
-            onChange={(event) => onTheme(event.target.value as Theme)}
-          >
+          <Select id={id} value={theme} onChange={(event) => onTheme(event.target.value as Theme)}>
             <option value="system">Do sistema</option>
             <option value="light">Claro</option>
             <option value="dark">Escuro</option>
-          </select>
+          </Select>
         </div>
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-3">

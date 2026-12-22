@@ -7,7 +7,7 @@ import { useEngine } from '@/src/ui/hooks';
 import { LayerSwitches } from '@/src/ui/layers';
 import { SOURCES, WEBCAM_REQUEST } from '@/src/ui/messages';
 import { Button } from '@/src/ui/primitives/button';
-import { fieldClass } from '@/src/ui/primitives/field';
+import { Select } from '@/src/ui/primitives/select';
 import { SettingsDialog } from '@/src/ui/settings-dialog';
 import { SourceControls } from '@/src/ui/source-controls';
 import { Stage } from '@/src/ui/stage';
@@ -54,9 +54,8 @@ export function SidePanel() {
           <label htmlFor={id} className="mb-1 block text-sm text-muted-foreground">
             Fonte
           </label>
-          <select
+          <Select
             id={id}
-            className={fieldClass}
             disabled={!state}
             value={kind ?? ''}
             onChange={(event) => sources.choose(event.target.value as SourceKind)}
@@ -69,7 +68,7 @@ export function SidePanel() {
                 {source.name}
               </option>
             ))}
-          </select>
+          </Select>
           {sources.inputs}
         </div>
         {state && (

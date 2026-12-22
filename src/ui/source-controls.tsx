@@ -6,6 +6,7 @@ import { MAX_TEXT_LENGTH, type SourceKind, type TextSource } from '../shared/sou
 import { engine } from './engine-store';
 import { Button } from './primitives/button';
 import { ColorField, fieldClass } from './primitives/field';
+import { Select } from './primitives/select';
 
 /** A list cannot choose its current item again, which these sources need. */
 const REPICK: Partial<Record<SourceKind, string>> = {
@@ -25,9 +26,8 @@ function WebcamField({
   onWebcam: (deviceId: string) => void;
 }) {
   return (
-    <select
+    <Select
       aria-label="Dispositivo"
-      className={fieldClass}
       value={deviceId}
       onChange={(event) => onWebcam(event.target.value)}
     >
@@ -39,7 +39,7 @@ function WebcamField({
           {webcam.label}
         </option>
       ))}
-    </select>
+    </Select>
   );
 }
 
